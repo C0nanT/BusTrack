@@ -5,7 +5,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::time::civil::Time;
-use laravel::validation::invalid;
+use laravel::validation::{Field, RuleError, ValidationRule, invalid};
 use serde::Serialize;
 
 use crate::models::{SIM_PROJECT_ID, Stop};
@@ -52,6 +52,24 @@ impl From<Stop> for StopForm {
     }
 }
 
+/// `after` does not compare clock times, so the window end is checked against the start here.
+struct EndsAfterStart;
+
+impl ValidationRule for EndsAfterStart {
+    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
+        let time = |value: Option<&str>| value.and_then(|text| text.parse::<Time>().ok());
+        let starts = time(field.get("collection_starts_at").and_then(|value| value.as_str()));
+        let ends = time(field.value.and_then(|value| value.as_str()));
+
+        match (starts, ends) {
+            (Some(starts), Some(ends)) if ends <= starts => {
+                Err(field.reject("O :attribute deve ser depois do início."))
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
 #[laravel::input]
 #[validate(anyone)]
 pub struct StoreStop {
@@ -63,7 +81,7 @@ pub struct StoreStop {
     collection_weekdays: Vec<i8>,
     #[validate(required, label = "início")]
     collection_starts_at: Time,
-    #[validate(required, after(collection_starts_at), label = "fim")]
+    #[validate(required, EndsAfterStart, label = "fim")]
     collection_ends_at: Time,
 }
 
@@ -76,7 +94,7 @@ pub struct UpdateStop {
     collection_weekdays: Vec<i8>,
     #[validate(required, label = "início")]
     collection_starts_at: Time,
-    #[validate(required, after(collection_starts_at), label = "fim")]
+    #[validate(required, EndsAfterStart, label = "fim")]
     collection_ends_at: Time,
 }
 
@@ -135,7 +153,7 @@ pub async fn store(mobilibus: Inject<Mobilibus>, Valid(form): Valid<StoreStop>) 
     create!(Stop {
         project_id: SIM_PROJECT_ID,
         source_stop_id: found.stop_id,
-        code: found.code,
+        code: code,
         name: found.name,
         address: found.address,
         destination: form.destination,

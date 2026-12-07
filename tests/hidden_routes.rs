@@ -23,7 +23,7 @@ async fn hiding_a_line_removes_it_from_that_stop_only(app: Application) -> larav
         .from("/")
         .form([("route_short_name", "670")])
         .await
-        .assert_ok();
+        .assert_redirect();
 
     app.get("/")
         .await
@@ -55,7 +55,7 @@ async fn showing_a_hidden_line_brings_it_back(app: Application) -> laravel::Resu
 
     app.delete(format!("/stops/{}/hidden-routes/{}", stop.id, hidden.id))
         .await
-        .assert_ok();
+        .assert_redirect();
 
     app.get("/")
         .await

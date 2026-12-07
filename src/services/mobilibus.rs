@@ -24,7 +24,7 @@ const MAP_ZOOM: u32 = 16;
 #[serde(rename_all = "camelCase")]
 pub struct FoundStop {
     pub stop_id: i64,
-    pub code: String,
+    pub code: Option<String>,
     pub name: String,
     pub address: String,
     pub lat: f64,
@@ -147,7 +147,7 @@ impl Mobilibus {
                     .await?
                     .json()?;
 
-                if let Some(stop) = stops.into_iter().find(|stop| stop.code == code) {
+                if let Some(stop) = stops.into_iter().find(|stop| stop.code.as_deref() == Some(code)) {
                     return Ok(Some(FoundStop {
                         name: stop.name.trim().to_owned(),
                         address: stop.address.trim().to_owned(),

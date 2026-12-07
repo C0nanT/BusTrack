@@ -10,9 +10,10 @@ fn fixture(json: &str) -> serde_json::Value {
 fn mobilibus() -> client::HttpFake {
     client::fake()
         .with(
-            "mobilibus.com/api/stops*",
+            "mobilibus.com/api/stops*tile=5981%2C9499%2C16",
             fixture(include_str!("fixtures/stops_332_tile_5981_9499_16.json")),
         )
+        .with("mobilibus.com/api/stops*", json!([]))
         .with(
             "mobilibus.com/api/departures*",
             fixture(include_str!("fixtures/departures_332_920652.json")),
@@ -54,7 +55,7 @@ async fn looking_up_a_code_previews_the_stop_and_its_lines(app: Application) {
         .equals("lines.0.shortName", "604")
         .equals("lines.0.headsign", "TICEN");
 
-    http.assert_sent(|request| request.url().contains("tile=5981"));
+    http.assert_sent(|request| request.url().contains("tile=5981%2C9499"));
     http.assert_sent(|request| request.url().contains("stop_id=920652"));
 }
 
@@ -83,7 +84,7 @@ async fn a_stop_is_registered_from_its_code(app: Application) {
             "collection_ends_at": "12:30",
         }))
         .await
-        .assert_ok();
+        .assert_redirect();
 
     app.assert_database_has(
         "stops",
@@ -177,7 +178,7 @@ async fn a_stop_destination_and_window_can_be_edited(app: Application) -> larave
             "collection_ends_at": "18:30",
         }))
         .await
-        .assert_ok();
+        .assert_redirect();
 
     app.assert_database_has(
         "stops",
@@ -193,7 +194,7 @@ async fn a_stop_can_be_deleted(app: Application) -> laravel::Result<()> {
     let _http = mobilibus();
     let stop = Stop::factory().create().await?;
 
-    app.delete(format!("/stops/{}", stop.id)).await.assert_ok();
+    app.delete(format!("/stops/{}", stop.id)).await.assert_redirect();
 
     app.assert_model_missing(&stop).await;
 
