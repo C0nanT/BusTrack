@@ -18,6 +18,8 @@ struct StopArrivals {
     arrivals: Vec<Arrival>,
     hidden_routes: Vec<HiddenLine>,
     source_failure: Option<SourceFailure>,
+    /// When the source last answered for this stop, so the page can show how old the list is.
+    updated_at: Option<Timestamp>,
 }
 
 #[derive(Serialize)]
@@ -51,7 +53,8 @@ pub async fn index(mobilibus: Inject<Mobilibus>) -> laravel::Result<Page> {
 
     for stop in Stop::query().order_by(Stop::id.asc()).get().await? {
         let departures = mobilibus.departures(&stop, Trigger::Adhoc).await?;
-        let source_failure = source_failure(&stop).await?;
+        let last_success = SourceRequest::latest_success_for(&stop).await?;
+        let source_failure = source_failure(&stop, last_success.as_ref()).await?;
         let hidden = HiddenRoute::query()
             .filter(HiddenRoute::stop_id.eq(stop.id))
             .order_by(HiddenRoute::route_short_name.asc())
@@ -67,6 +70,7 @@ pub async fn index(mobilibus: Inject<Mobilibus>) -> laravel::Result<Page> {
                 })
                 .collect(),
             source_failure,
+            updated_at: last_success.map(|request| request.started_at),
             id: stop.id,
             code: stop.code,
             name: stop.name,
@@ -74,10 +78,10 @@ pub async fn index(mobilibus: Inject<Mobilibus>) -> laravel::Result<Page> {
         });
     }
 
-    Ok(inertia::render("Arrivals/Index", props! { stops, fetchedAt => now }))
+    Ok(inertia::render("Arrivals/Index", props! { stops }))
 }
 
-async fn source_failure(stop: &Stop) -> laravel::Result<Option<SourceFailure>> {
+async fn source_failure(stop: &Stop, last_success: Option<&SourceRequest>) -> laravel::Result<Option<SourceFailure>> {
     let failed = SourceRequest::latest_for(stop)
         .await?
         .is_some_and(|request| request.outcome == Outcome::Failure);
@@ -85,7 +89,7 @@ async fn source_failure(stop: &Stop) -> laravel::Result<Option<SourceFailure>> {
         return Ok(None);
     }
 
-    let last_success_at = match SourceRequest::latest_success_for(stop).await? {
+    let last_success_at = match last_success {
         Some(request) => Some(request.started_at.in_tz(TIMEZONE)?.format("%H:%M").to_string()),
         None => None,
     };

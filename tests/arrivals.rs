@@ -48,7 +48,7 @@ async fn the_home_page_lists_the_next_hour_of_arrivals_in_order(app: Application
                 .equals("arrivals.2.live", false)
                 .etc()
         })
-        .has("fetchedAt");
+        .has("stops.0.updatedAt");
 
     http.assert_sent(|request| request.url().contains("project_id=332") && request.url().contains("stop_id=920652"));
 }
@@ -103,7 +103,7 @@ async fn polling_reloads_the_arrivals(app: Application) {
     let page = app.get("/").await.assert_inertia();
     app.travel(1.minute());
 
-    page.reload_only(&["stops", "fetchedAt"])
+    page.reload_only(&["stops"])
         .await
         .equals("stops.0.arrivals.0.minutes", 2);
 
@@ -213,4 +213,32 @@ async fn failures_are_recorded_with_their_reason(app: Application) -> laravel::R
     );
 
     Ok(())
+}
+
+#[laravel::test]
+async fn the_update_time_is_the_last_successful_query_not_the_page_load(app: Application) {
+    app.seed(seeders::initial_stop).await;
+    let _http = client::fake().with(
+        "mobilibus.com/api/departures*",
+        client::sequence()
+            .push(departures_920652())
+            .push(client::response().status(503)),
+    );
+    let queried_at = serde_json::to_value(sao_paulo("09:35:06").timestamp()).unwrap();
+    app.travel_to(sao_paulo("09:35:06"));
+    app.get("/").await.assert_ok();
+
+    app.travel(20.seconds());
+    app.get("/")
+        .await
+        .assert_inertia()
+        .equals("stops.0.updatedAt", queried_at.clone())
+        .etc();
+
+    app.travel(40.seconds());
+    app.get("/")
+        .await
+        .assert_inertia()
+        .equals("stops.0.updatedAt", queried_at)
+        .etc();
 }
