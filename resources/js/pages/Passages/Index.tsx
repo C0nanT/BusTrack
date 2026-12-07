@@ -1,16 +1,18 @@
 import { Head, Link, router } from '@inertiajs/react';
 
+import type { Paginated, PassageStatus } from '../../types';
+
 interface Passage {
     id: number;
     stopName: string;
     routeShortName: string;
     operatingOn: string;
     scheduledTime: string | null;
-    status: 'passed' | 'not_passed' | 'no_data';
+    status: PassageStatus;
     passedTime: string | null;
 }
 
-export default function Index({ passages }: { passages: Passage[] }) {
+export default function Index({ passages }: { passages: Paginated<Passage> }) {
     const destroy = (passage: Passage) => {
         if (window.confirm(`Apagar o registro da linha ${passage.routeShortName}?`)) {
             router.delete(`/passages/${passage.id}`);
@@ -28,11 +30,11 @@ export default function Index({ passages }: { passages: Passage[] }) {
                     </Link>
                 </header>
 
-                {passages.length === 0 && (
+                {passages.data.length === 0 && (
                     <p className="rounded-lg bg-white p-4 text-sm text-zinc-500 shadow-sm">Nenhum registro manual.</p>
                 )}
 
-                {passages.map((passage) => (
+                {passages.data.map((passage) => (
                     <section key={passage.id} className="flex flex-col gap-2 rounded-lg bg-white p-4 shadow-sm">
                         <div>
                             <h2 className="font-medium">Linha {passage.routeShortName}</h2>
@@ -57,6 +59,16 @@ export default function Index({ passages }: { passages: Passage[] }) {
                         </div>
                     </section>
                 ))}
+
+                {passages.last_page > 1 && (
+                    <nav className="flex justify-between text-sm text-emerald-700">
+                        {passages.prev_page_url ? <Link href={passages.prev_page_url}>Anterior</Link> : <span />}
+                        <span className="text-zinc-500">
+                            {passages.current_page} de {passages.last_page}
+                        </span>
+                        {passages.next_page_url ? <Link href={passages.next_page_url}>Próxima</Link> : <span />}
+                    </nav>
+                )}
 
                 <Link
                     href="/passages/create"
