@@ -1,4 +1,4 @@
-import { Head, usePoll } from '@inertiajs/react';
+import { Head, Link, router, usePoll } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 interface Arrival {
@@ -10,12 +10,18 @@ interface Arrival {
     live: boolean;
 }
 
+interface HiddenLine {
+    id: number;
+    routeShortName: string;
+}
+
 interface StopArrivals {
     id: number;
     code: string;
     name: string;
     destination: string;
     arrivals: Arrival[];
+    hiddenRoutes: HiddenLine[];
     sourceFailure: { lastSuccessAt: string | null } | null;
 }
 
@@ -39,6 +45,10 @@ export default function Index({ stops, fetchedAt }: Props) {
                 {stops.map((stop) => (
                     <StopBoard key={stop.id} stop={stop} />
                 ))}
+
+                <Link href="/source-requests" className="text-sm text-zinc-500 underline">
+                    Consultas à fonte
+                </Link>
             </main>
         </>
     );
@@ -46,6 +56,12 @@ export default function Index({ stops, fetchedAt }: Props) {
 
 function StopBoard({ stop }: { stop: StopArrivals }) {
     const [next, ...later] = stop.arrivals;
+
+    const hide = (routeShortName: string) =>
+        router.post(`/stops/${stop.id}/hidden-routes`, { route_short_name: routeShortName }, { preserveScroll: true });
+
+    const show = (hiddenRouteId: number) =>
+        router.delete(`/stops/${stop.id}/hidden-routes/${hiddenRouteId}`, { preserveScroll: true });
 
     return (
         <section className="flex flex-col gap-3">
@@ -67,20 +83,50 @@ function StopBoard({ stop }: { stop: StopArrivals }) {
             ) : (
                 <ol className="flex flex-col gap-2">
                     <li>
-                        <ArrivalCard arrival={next} highlighted />
+                        <ArrivalCard arrival={next} highlighted onHide={() => hide(next.routeShortName)} />
                     </li>
                     {later.map((arrival) => (
                         <li key={arrival.tripFeedId}>
-                            <ArrivalCard arrival={arrival} />
+                            <ArrivalCard arrival={arrival} onHide={() => hide(arrival.routeShortName)} />
                         </li>
                     ))}
                 </ol>
+            )}
+
+            {stop.hiddenRoutes.length > 0 && (
+                <details className="rounded-lg bg-white p-4 text-sm shadow-sm">
+                    <summary className="cursor-pointer text-zinc-500">
+                        Linhas escondidas ({stop.hiddenRoutes.length})
+                    </summary>
+                    <ul className="mt-3 flex flex-col gap-2">
+                        {stop.hiddenRoutes.map((route) => (
+                            <li key={route.id} className="flex items-center justify-between gap-4">
+                                <span className="font-medium">{route.routeShortName}</span>
+                                <button
+                                    type="button"
+                                    onClick={() => show(route.id)}
+                                    className="rounded-md border border-zinc-300 px-3 py-1 text-zinc-700 hover:bg-zinc-100"
+                                >
+                                    Mostrar
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </details>
             )}
         </section>
     );
 }
 
-function ArrivalCard({ arrival, highlighted = false }: { arrival: Arrival; highlighted?: boolean }) {
+function ArrivalCard({
+    arrival,
+    highlighted = false,
+    onHide,
+}: {
+    arrival: Arrival;
+    highlighted?: boolean;
+    onHide: () => void;
+}) {
     return (
         <article
             className={`flex items-center justify-between gap-4 rounded-lg p-4 shadow-sm ${
@@ -96,6 +142,13 @@ function ArrivalCard({ arrival, highlighted = false }: { arrival: Arrival; highl
             <div className="flex shrink-0 flex-col items-end gap-1">
                 <p className={highlighted ? 'text-3xl font-bold' : 'text-xl font-semibold'}>{arrival.minutes} min</p>
                 <SourceBadge live={arrival.live} highlighted={highlighted} />
+                <button
+                    type="button"
+                    onClick={onHide}
+                    className={`text-xs underline ${highlighted ? 'text-emerald-50' : 'text-zinc-500'}`}
+                >
+                    Esconder linha
+                </button>
             </div>
         </article>
     );

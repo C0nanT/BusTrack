@@ -11,6 +11,25 @@ use crate::models::{FailureReason, Outcome, Prediction, SourceRequest, Stop, Tri
 
 pub const TIMEZONE: &str = "America/Sao_Paulo";
 const ENDPOINT: &str = "https://mobilibus.com/api/departures";
+const STOPS_ENDPOINT: &str = "https://mobilibus.com/api/stops";
+
+/// Map tiles (zoom 14 indices) covering Florianópolis, scanned to find a stop by its code.
+const TILE_COLUMNS: std::ops::RangeInclusive<u32> = 5978..=5981;
+const TILE_ROWS: std::ops::RangeInclusive<u32> = 9497..=9500;
+/// The API wants the map zoom, while the tile indices are computed two zoom levels lower.
+const MAP_ZOOM: u32 = 16;
+
+/// A stop found on the map by its public code.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FoundStop {
+    pub stop_id: i64,
+    pub code: String,
+    pub name: String,
+    pub address: String,
+    pub lat: f64,
+    pub lng: f64,
+}
 
 /// A predicted arrival of one scheduled trip at a stop.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -87,15 +106,52 @@ impl Mobilibus {
     }
 
     async fn fetch(&self, stop: &Stop) -> Result<Board, client::Error> {
+        self.fetch_board(stop.project_id, stop.source_stop_id).await
+    }
+
+    async fn fetch_board(&self, project_id: i32, source_stop_id: i64) -> Result<Board, client::Error> {
         self.http
             .get(ENDPOINT)
             .query([
-                ("project_id", stop.project_id.to_string()),
-                ("stop_id", stop.source_stop_id.to_string()),
+                ("project_id", project_id.to_string()),
+                ("stop_id", source_stop_id.to_string()),
             ])
             .ensure_successful()
             .await?
             .json()
+    }
+
+    /// Departures of a stop that is not registered yet, so there is no stop to log the query against.
+    pub async fn preview_departures(&self, project_id: i32, source_stop_id: i64) -> laravel::Result<Vec<Departure>> {
+        departures_from(self.fetch_board(project_id, source_stop_id).await?)
+    }
+
+    /// The API has no lookup by code, so scan the map tiles around the city until the stop shows up.
+    pub async fn find_stop(&self, project_id: i32, code: &str) -> laravel::Result<Option<FoundStop>> {
+        for column in TILE_COLUMNS {
+            for row in TILE_ROWS {
+                let stops: Vec<FoundStop> = self
+                    .http
+                    .get(STOPS_ENDPOINT)
+                    .query([
+                        ("project_id", project_id.to_string()),
+                        ("tile", format!("{column},{row},{MAP_ZOOM}")),
+                    ])
+                    .ensure_successful()
+                    .await?
+                    .json()?;
+
+                if let Some(stop) = stops.into_iter().find(|stop| stop.code == code) {
+                    return Ok(Some(FoundStop {
+                        name: stop.name.trim().to_owned(),
+                        address: stop.address.trim().to_owned(),
+                        ..stop
+                    }));
+                }
+            }
+        }
+
+        Ok(None)
     }
 }
 
