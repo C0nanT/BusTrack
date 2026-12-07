@@ -1,10 +1,10 @@
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
-use laravel::time::Timestamp;
+use laravel::time::{Dates, Timestamp};
 use serde::Serialize;
 
-use crate::models::{HiddenRoute, Stop};
-use crate::services::mobilibus::{Departure, Mobilibus};
+use crate::models::{HiddenRoute, Outcome, SourceRequest, Stop, Trigger};
+use crate::services::mobilibus::{Departure, Mobilibus, TIMEZONE};
 
 const MINIMUM_ARRIVALS: usize = 3;
 
@@ -17,6 +17,7 @@ struct StopArrivals {
     destination: String,
     arrivals: Vec<Arrival>,
     hidden_routes: Vec<HiddenLine>,
+    source_failure: Option<SourceFailure>,
 }
 
 #[derive(Serialize)]
@@ -24,6 +25,13 @@ struct StopArrivals {
 struct HiddenLine {
     id: i64,
     route_short_name: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SourceFailure {
+    /// Local time (HH:MM) of the last successful query, if there ever was one.
+    last_success_at: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -42,7 +50,8 @@ pub async fn index(mobilibus: Inject<Mobilibus>) -> laravel::Result<Page> {
     let mut stops = Vec::new();
 
     for stop in Stop::query().order_by(Stop::id.asc()).get().await? {
-        let departures = mobilibus.departures(&stop).await?;
+        let departures = mobilibus.departures(&stop, Trigger::Adhoc).await?;
+        let source_failure = source_failure(&stop).await?;
         let hidden = HiddenRoute::query()
             .filter(HiddenRoute::stop_id.eq(stop.id))
             .order_by(HiddenRoute::route_short_name.asc())
@@ -57,6 +66,7 @@ pub async fn index(mobilibus: Inject<Mobilibus>) -> laravel::Result<Page> {
                     route_short_name: route.route_short_name,
                 })
                 .collect(),
+            source_failure,
             id: stop.id,
             code: stop.code,
             name: stop.name,
@@ -65,6 +75,22 @@ pub async fn index(mobilibus: Inject<Mobilibus>) -> laravel::Result<Page> {
     }
 
     Ok(inertia::render("Arrivals/Index", props! { stops, fetchedAt => now }))
+}
+
+async fn source_failure(stop: &Stop) -> laravel::Result<Option<SourceFailure>> {
+    let failed = SourceRequest::latest_for(stop)
+        .await?
+        .is_some_and(|request| request.outcome == Outcome::Failure);
+    if !failed {
+        return Ok(None);
+    }
+
+    let last_success_at = match SourceRequest::latest_success_for(stop).await? {
+        Some(request) => Some(request.started_at.in_tz(TIMEZONE)?.format("%H:%M").to_string()),
+        None => None,
+    };
+
+    Ok(Some(SourceFailure { last_success_at }))
 }
 
 /// The next hour of arrivals heading to the stop's destination, but never fewer than three.
