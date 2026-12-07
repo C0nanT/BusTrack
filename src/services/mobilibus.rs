@@ -2,11 +2,30 @@ use laravel::http::client::Client;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::time::civil::Time;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::models::Stop;
 
 pub const TIMEZONE: &str = "America/Sao_Paulo";
+
+/// Map tiles (zoom 14 indices) covering Florianópolis, scanned to find a stop by its code.
+const TILE_COLUMNS: std::ops::RangeInclusive<u32> = 5978..=5981;
+const TILE_ROWS: std::ops::RangeInclusive<u32> = 9497..=9500;
+/// The API wants the map zoom, while the tile indices are computed two zoom levels lower.
+const MAP_ZOOM: u32 = 16;
+
+/// A stop found on the map by its public code.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FoundStop {
+    #[serde(rename = "stopId")]
+    pub source_stop_id: i64,
+    pub code: String,
+    pub name: String,
+    pub address: String,
+    pub lat: f64,
+    pub lng: f64,
+}
 
 /// A predicted arrival of one scheduled trip at a stop.
 #[derive(Clone, Debug)]
@@ -33,12 +52,16 @@ impl Mobilibus {
     }
 
     pub async fn departures(&self, stop: &Stop) -> laravel::Result<Vec<Departure>> {
+        self.departures_at(stop.project_id, stop.source_stop_id).await
+    }
+
+    pub async fn departures_at(&self, project_id: i32, source_stop_id: i64) -> laravel::Result<Vec<Departure>> {
         let board: Board = self
             .http
             .get("https://mobilibus.com/api/departures")
             .query([
-                ("project_id", stop.project_id.to_string()),
-                ("stop_id", stop.source_stop_id.to_string()),
+                ("project_id", project_id.to_string()),
+                ("stop_id", source_stop_id.to_string()),
             ])
             .ensure_successful()
             .await?
@@ -64,6 +87,36 @@ impl Mobilibus {
         }
 
         Ok(departures)
+    }
+}
+
+impl Mobilibus {
+    /// The API has no lookup by code, so scan the map tiles around the city until the stop shows up.
+    pub async fn find_stop(&self, project_id: i32, code: &str) -> laravel::Result<Option<FoundStop>> {
+        for column in TILE_COLUMNS {
+            for row in TILE_ROWS {
+                let stops: Vec<FoundStop> = self
+                    .http
+                    .get("https://mobilibus.com/api/stops")
+                    .query([
+                        ("project_id", project_id.to_string()),
+                        ("tile", format!("{column},{row},{MAP_ZOOM}")),
+                    ])
+                    .ensure_successful()
+                    .await?
+                    .json()?;
+
+                if let Some(stop) = stops.into_iter().find(|stop| stop.code == code) {
+                    return Ok(Some(FoundStop {
+                        name: stop.name.trim().to_owned(),
+                        address: stop.address.trim().to_owned(),
+                        ..stop
+                    }));
+                }
+            }
+        }
+
+        Ok(None)
     }
 }
 
