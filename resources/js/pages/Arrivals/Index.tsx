@@ -1,4 +1,8 @@
+<<<<<<< HEAD
+import { Head, Link, usePoll } from '@inertiajs/react';
+=======
 import { Head, router, usePoll } from '@inertiajs/react';
+>>>>>>> feature/bus-arrivals
 import { useEffect, useState } from 'react';
 
 interface Arrival {
@@ -45,6 +49,10 @@ export default function Index({ stops, fetchedAt }: Props) {
                 {stops.map((stop) => (
                     <StopBoard key={stop.id} stop={stop} />
                 ))}
+
+                <Link href="/source-requests" className="text-sm text-zinc-500 underline">
+                    Consultas à fonte
+                </Link>
             </main>
         </>
     );
