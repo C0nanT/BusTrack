@@ -209,6 +209,31 @@ async fn detecting_again_does_not_duplicate_passages(app: Application) -> larave
 }
 
 #[laravel::test]
+async fn a_passage_the_gps_already_settled_is_left_alone(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::initial_stop).await;
+    let stop = Stop::query().first().await?.unwrap();
+    let settled_at = sao_paulo("2026-12-08T11:03:00").timestamp();
+    create!(Passage::factory() {
+        stop: &stop,
+        trip_feed_id: TRIP,
+        operating_on: date(2026, 12, 8),
+        passed_at: Some(settled_at),
+        origin: PassageOrigin::Gps,
+        status: PassageStatus::Passed,
+    })
+    .await?;
+    let _http = source(vec![board(vec![live(TRIP, "11:04:50", false, "11:03:50", 23)])]);
+
+    collect_at(&app, sao_paulo("2026-12-08T11:04:00")).await?;
+
+    let passages = Passage::query().get().await?;
+    assert_eq!(passages.len(), 1);
+    assert_eq!(passages[0].passed_at, Some(settled_at));
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_trip_crossing_midnight_belongs_to_the_day_it_started(app: Application) -> laravel::Result<()> {
     let late_trip = "3172899S700449P234500";
     create!(Stop::factory() {

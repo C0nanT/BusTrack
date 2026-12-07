@@ -1,5 +1,6 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
+use laravel::db::{self, Condition, col};
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model, update};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
@@ -74,19 +75,16 @@ impl Passage {
         status: PassageStatus,
         passed_at: Option<Timestamp>,
     ) -> laravel::Result<Passage> {
+        let of_trip = || Passage::of_trip(stop, &trip.trip_feed_id, trip.operating_on);
         Passage::query()
-            .filter(Passage::stop_id.eq(stop.id))
-            .filter(Passage::trip_feed_id.eq(trip.trip_feed_id.as_str()))
-            .filter(Passage::operating_on.eq(trip.operating_on))
+            .filter(of_trip())
             .filter(Passage::origin.eq(PassageOrigin::Gps))
             .filter(Passage::status.eq(PassageStatus::NoData))
             .delete()
             .await?;
 
         let existing = Passage::query()
-            .filter(Passage::stop_id.eq(stop.id))
-            .filter(Passage::trip_feed_id.eq(trip.trip_feed_id.as_str()))
-            .filter(Passage::operating_on.eq(trip.operating_on))
+            .filter(of_trip())
             .filter(Passage::origin.eq(PassageOrigin::Manual))
             .first()
             .await?;
@@ -110,14 +108,25 @@ impl Passage {
         }
     }
 
-    /// Settles the stop's trips from the predictions recorded so far.
+    pub fn of_trip(stop: &Stop, trip_feed_id: &str, operating_on: Date) -> Condition {
+        Passage::stop_id.eq(stop.id) & Passage::trip_feed_id.eq(trip_feed_id) & Passage::operating_on.eq(operating_on)
+    }
+
+    /// Settles the stop's trips from the predictions recorded so far. Trips the GPS already saw pass are left out.
     pub async fn detect(stop: &Stop) -> laravel::Result<()> {
         let now = laravel::now().in_tz(TIMEZONE)?;
         let since = now.minus(LOOKBACK_DAYS.days());
+        let passed = db::table("passages")
+            .filter(col("passages.stop_id").eq(col("predictions.stop_id")))
+            .filter(col("passages.trip_feed_id").eq(col("predictions.trip_feed_id")))
+            .filter(col("passages.operating_on").eq(col("predictions.operating_on")))
+            .filter(col("passages.origin").eq(PassageOrigin::Gps))
+            .filter(col("passages.status").eq(PassageStatus::Passed));
         let predictions = Prediction::query()
             .filter(Prediction::stop_id.eq(stop.id))
             .filter(Prediction::observed_at.ge(since.timestamp()))
             .filter(Prediction::operating_on.is_not_null())
+            .filter(!db::exists(passed))
             .order_by(Prediction::observed_at.asc())
             .order_by(Prediction::id.asc())
             .get()
@@ -138,23 +147,21 @@ impl Passage {
                     .push(prediction);
             }
         }
+        let mut recorded: HashMap<(&str, Date), Vec<&Passage>> = HashMap::new();
+        for passage in &passages {
+            recorded
+                .entry((passage.trip_feed_id.as_str(), passage.operating_on))
+                .or_default()
+                .push(passage);
+        }
 
-        for ((trip_feed_id, operating_on), observations) in trips {
-            let recorded: Vec<&Passage> = passages
-                .iter()
-                .filter(|passage| passage.trip_feed_id == trip_feed_id && passage.operating_on == operating_on)
-                .collect();
-            let detected = recorded
-                .iter()
-                .find(|passage| passage.origin == PassageOrigin::Gps)
-                .copied();
-            if detected.is_some_and(|passage| passage.status == PassageStatus::Passed) {
-                continue;
-            }
+        for (trip, observations) in trips {
+            let recorded = recorded.get(&trip).map(Vec::as_slice).unwrap_or_default();
+            let detected = recorded.iter().find(|passage| passage.origin == PassageOrigin::Gps);
 
             match verdict(&observations, latest.as_ref(), now.timestamp()) {
                 Some(Verdict::Passed(passed_at)) => match detected {
-                    Some(passage) => {
+                    Some(&passage) => {
                         let mut passage = passage.clone();
                         update!(passage {
                             status: PassageStatus::Passed,
@@ -162,32 +169,10 @@ impl Passage {
                         })
                         .await?;
                     }
-                    None => {
-                        create!(Passage {
-                            stop: stop,
-                            trip_feed_id,
-                            route_short_name: observations[0].route_short_name.as_str(),
-                            operating_on,
-                            scheduled_at: scheduled_at(&observations),
-                            status: PassageStatus::Passed,
-                            passed_at: Some(passed_at),
-                            origin: PassageOrigin::Gps,
-                        })
-                        .await?;
-                    }
+                    None => record_gps(stop, trip, &observations, PassageStatus::Passed, Some(passed_at)).await?,
                 },
                 Some(Verdict::NoData) if recorded.is_empty() => {
-                    create!(Passage {
-                        stop: stop,
-                        trip_feed_id,
-                        route_short_name: observations[0].route_short_name.as_str(),
-                        operating_on,
-                        scheduled_at: scheduled_at(&observations),
-                        status: PassageStatus::NoData,
-                        passed_at: None::<Timestamp>,
-                        origin: PassageOrigin::Gps,
-                    })
-                    .await?;
+                    record_gps(stop, trip, &observations, PassageStatus::NoData, None).await?;
                 }
                 _ => {}
             }
@@ -195,6 +180,28 @@ impl Passage {
 
         Ok(())
     }
+}
+
+async fn record_gps(
+    stop: &Stop,
+    (trip_feed_id, operating_on): (&str, Date),
+    observations: &[&Prediction],
+    status: PassageStatus,
+    passed_at: Option<Timestamp>,
+) -> laravel::Result<()> {
+    create!(Passage {
+        stop: stop,
+        trip_feed_id,
+        route_short_name: observations[0].route_short_name.as_str(),
+        operating_on,
+        scheduled_at: scheduled_at(observations),
+        status,
+        passed_at,
+        origin: PassageOrigin::Gps,
+    })
+    .await?;
+
+    Ok(())
 }
 
 /// `observations` are one trip's predictions, oldest first.
