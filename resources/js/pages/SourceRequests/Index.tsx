@@ -13,6 +13,12 @@ interface Row {
     tripsCount: number | null;
 }
 
+interface MissedCollection {
+    date: string;
+    stopId: number;
+    stopName: string;
+}
+
 interface Props {
     requests: {
         data: Row[];
@@ -22,6 +28,7 @@ interface Props {
         last_page: number;
     };
     stops: { id: number; name: string }[];
+    missedCollections: MissedCollection[];
     filters: { day: string | null; stop: number | null; only_failures: boolean };
 }
 
@@ -41,7 +48,14 @@ const timeFormat = new Intl.DateTimeFormat('pt-BR', {
     second: '2-digit',
 });
 
-export default function Index({ requests, stops, filters }: Props) {
+const dayFormat = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    weekday: 'short',
+    day: '2-digit',
+    month: '2-digit',
+});
+
+export default function Index({ requests, stops, filters, missedCollections }: Props) {
     function filter(changes: Partial<Props['filters']>) {
         const next = { ...filters, ...changes };
 
@@ -104,6 +118,22 @@ export default function Index({ requests, stops, filters }: Props) {
                         Só falhas
                     </label>
                 </form>
+
+                {missedCollections.length > 0 && (
+                    <ul className="flex flex-col gap-2">
+                        {missedCollections.map((missed) => (
+                            <li
+                                key={`${missed.date}-${missed.stopId}`}
+                                className="rounded-lg bg-zinc-200 p-3 text-sm shadow-sm"
+                            >
+                                <p className="font-semibold text-zinc-800">Coleta não rodou</p>
+                                <p>
+                                    {dayFormat.format(new Date(`${missed.date}T12:00:00-03:00`))} · {missed.stopName}
+                                </p>
+                            </li>
+                        ))}
+                    </ul>
+                )}
 
                 {requests.data.length === 0 ? (
                     <p className="rounded-lg bg-white p-4 text-sm text-zinc-500 shadow-sm">
