@@ -1,0 +1,253 @@
+{
+    "stopName": "Avenida Governador Ivo Silveira ",
+    "time": 1796646906832,
+    "tzOffset": -3,
+    "trips": [
+        {
+            "tripId": 3172899,
+            "headsign": "TICEN",
+            "directionId": 0,
+            "routeId": 38502,
+            "shortName": "670",
+            "longName": "Monte Cristo",
+            "color": "#27ae60",
+            "ac": false,
+            "stopSequence": 22,
+            "departures": [
+                {
+                    "tripFeedId": "3172899S700449P091700",
+                    "time": "09:38:38",
+                    "nextDay": false,
+                    "wa": false,
+                    "extra": false,
+                    "positionAge": 22,
+                    "vehicleId": "23340",
+                    "gpsTime": "09:34:44",
+                    "bearing": 89,
+                    "stopSequence": 19,
+                    "delay": 0
+                },
+                {
+                    "tripFeedId": "3172899S700449P094300",
+                    "time": "10:05:14",
+                    "nextDay": false,
+                    "wa": false,
+                    "extra": false,
+                    "positionAge": 32,
+                    "vehicleId": "4416",
+                    "gpsTime": "09:34:34",
+                    "bearing": 269,
+                    "stopSequence": -1,
+                    "delay": 0
+                },
+                {
+                    "tripFeedId": "3172899S700449P100700",
+                    "time": "10:27:22",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "3172899S700449P103200",
+                    "time": "10:51:18",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "3172899S700449P105800",
+                    "time": "11:17:18",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "3172899S700449P111800",
+                    "time": "11:38:24",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                }
+            ]
+        },
+        {
+            "tripId": 121334,
+            "headsign": "TICEN",
+            "directionId": 0,
+            "routeId": 38514,
+            "shortName": "760",
+            "longName": "Morro do Geraldo",
+            "color": "#27ae60",
+            "ac": false,
+            "stopSequence": 13,
+            "departures": [
+                {
+                    "tripFeedId": "121334S700449P110700",
+                    "time": "11:27:04",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "121334S700449P120700",
+                    "time": "12:17:04",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "121334S700449P130700",
+                    "time": "13:16:53",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "121334S700449P161300",
+                    "time": "16:24:15",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "121334S700449P180100",
+                    "time": "18:11:24",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "121334S700449P184600",
+                    "time": "18:55:16",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                }
+            ]
+        },
+        {
+            "tripId": 613780,
+            "headsign": "TICEN",
+            "directionId": 0,
+            "routeId": 237293,
+            "shortName": "672",
+            "longName": "Monte Cristo via Esc. Edith Gama Ramos",
+            "color": "#27ae60",
+            "ac": false,
+            "stopSequence": 20,
+            "departures": [
+                {
+                    "tripFeedId": "613780S700449P120600",
+                    "time": "12:27:22",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "613780S700449P130400",
+                    "time": "13:24:49",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "613780S700449P175300",
+                    "time": "18:09:17",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "613780S700449P072500",
+                    "time": "07:50:03",
+                    "nextDay": true,
+                    "wa": true,
+                    "extra": false
+                }
+            ]
+        },
+        {
+            "tripId": 1553699,
+            "headsign": "TICEN",
+            "directionId": 1,
+            "routeId": 38492,
+            "shortName": "604",
+            "longName": "Madrugadão Continente Sul",
+            "color": "#27ae60",
+            "ac": false,
+            "stopSequence": 31,
+            "departures": [
+                {
+                    "tripFeedId": "1553699S700449P014500",
+                    "time": "02:07:38",
+                    "nextDay": true,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "1553699S700449P031500",
+                    "time": "03:36:46",
+                    "nextDay": true,
+                    "wa": true,
+                    "extra": false
+                }
+            ]
+        },
+        {
+            "tripId": 121310,
+            "headsign": "TICEN",
+            "directionId": 0,
+            "routeId": 38502,
+            "shortName": "670",
+            "longName": "Monte Cristo",
+            "color": "#27ae60",
+            "ac": false,
+            "stopSequence": 22,
+            "departures": [
+                {
+                    "tripFeedId": "121310S700449P050000",
+                    "time": "05:15:46",
+                    "nextDay": true,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "121310S700449P051000",
+                    "time": "05:27:22",
+                    "nextDay": true,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "121310S700449P052000",
+                    "time": "05:37:22",
+                    "nextDay": true,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "121310S700449P053000",
+                    "time": "05:47:22",
+                    "nextDay": true,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "121310S700449P054000",
+                    "time": "05:56:50",
+                    "nextDay": true,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "121310S700449P054700",
+                    "time": "06:03:50",
+                    "nextDay": true,
+                    "wa": true,
+                    "extra": false
+                }
+            ]
+        }
+    ],
+    "alerts": []
+}
