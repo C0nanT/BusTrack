@@ -57,7 +57,59 @@ enum Verdict {
     NoData,
 }
 
+/// The scheduled trip a passage is about.
+pub struct TripRef {
+    pub trip_feed_id: String,
+    pub route_short_name: String,
+    pub operating_on: Date,
+    pub scheduled_at: Option<Timestamp>,
+}
+
 impl Passage {
+    /// Records the user's word on a trip, replacing the earlier manual record of it. A GPS record of
+    /// the same trip stays beside it, except a "no data" one, which the manual record supersedes.
+    pub async fn record_manual(
+        stop: &Stop,
+        trip: TripRef,
+        status: PassageStatus,
+        passed_at: Option<Timestamp>,
+    ) -> laravel::Result<Passage> {
+        Passage::query()
+            .filter(Passage::stop_id.eq(stop.id))
+            .filter(Passage::trip_feed_id.eq(trip.trip_feed_id.as_str()))
+            .filter(Passage::operating_on.eq(trip.operating_on))
+            .filter(Passage::origin.eq(PassageOrigin::Gps))
+            .filter(Passage::status.eq(PassageStatus::NoData))
+            .delete()
+            .await?;
+
+        let existing = Passage::query()
+            .filter(Passage::stop_id.eq(stop.id))
+            .filter(Passage::trip_feed_id.eq(trip.trip_feed_id.as_str()))
+            .filter(Passage::operating_on.eq(trip.operating_on))
+            .filter(Passage::origin.eq(PassageOrigin::Manual))
+            .first()
+            .await?;
+
+        match existing {
+            Some(mut passage) => {
+                update!(passage { status, passed_at }).await?;
+                Ok(passage)
+            }
+            None => Ok(create!(Passage {
+                stop: stop,
+                trip_feed_id: trip.trip_feed_id,
+                route_short_name: trip.route_short_name,
+                operating_on: trip.operating_on,
+                scheduled_at: trip.scheduled_at,
+                status,
+                passed_at,
+                origin: PassageOrigin::Manual,
+            })
+            .await?),
+        }
+    }
+
     /// Settles the stop's trips from the predictions recorded so far.
     pub async fn detect(stop: &Stop) -> laravel::Result<()> {
         let now = laravel::now().in_tz(TIMEZONE)?;
