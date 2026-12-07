@@ -109,13 +109,10 @@ async fn missed_collections(filters: &Filters) -> laravel::Result<Vec<MissedColl
     let mut missed = Vec::new();
     for day in days {
         for stop in &stops {
-            let weekday = day.weekday().to_monday_one_offset();
-            let window_end = day.to_datetime(stop.collection_ends_at).in_tz(TIMEZONE)?.timestamp();
-            if !stop.collection_weekdays.contains(&weekday)
-                || window_end > now.timestamp()
-                || window_end <= stop.created_at
-                || collected.contains(&(day, stop.id))
-            {
+            let Some(window_end) = stop.window_end_on(day)? else {
+                continue;
+            };
+            if window_end > now.timestamp() || window_end <= stop.created_at || collected.contains(&(day, stop.id)) {
                 continue;
             }
             missed.push(MissedCollection {

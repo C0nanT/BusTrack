@@ -192,10 +192,12 @@ async fn a_stop_destination_and_window_can_be_edited(app: Application) -> larave
 async fn a_stop_can_be_deleted(app: Application) -> laravel::Result<()> {
     let _http = mobilibus();
     let stop = Stop::factory().create().await?;
+    create!(SourceRequest::factory() { stop: &stop }).await?;
 
     app.delete(format!("/stops/{}", stop.id)).await.assert_redirect();
 
     app.assert_model_missing(&stop).await;
+    app.assert_database_empty("source_requests").await;
 
     Ok(())
 }

@@ -31,6 +31,24 @@ async fn requests_are_listed_from_newest_to_oldest(app: Application) {
 }
 
 #[laravel::test]
+async fn a_lookup_made_while_registering_a_stop_is_listed_without_a_stop(app: Application) {
+    create!(SourceRequest::factory() {
+        stop_id: None::<i64>,
+        endpoint: "https://mobilibus.com/api/stops",
+        trips_count: None::<i32>,
+    })
+    .await
+    .unwrap();
+
+    app.get("/source-requests")
+        .await
+        .assert_inertia()
+        .has_count("requests.data", 1)
+        .equals("requests.data.0.stopName", serde_json::Value::Null)
+        .etc();
+}
+
+#[laravel::test]
 async fn each_request_shows_its_outcome_reason_duration_and_trigger(app: Application) {
     let stop = Stop::factory().create().await.unwrap();
     create!(SourceRequest::factory() {
