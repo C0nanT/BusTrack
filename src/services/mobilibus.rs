@@ -234,9 +234,10 @@ fn departures_from(board: Board) -> laravel::Result<Vec<Departure>> {
 /// The feed id ends with the trip's start time at its origin (`...P234500`), so a stop time
 /// earlier in the day than that start means the trip began the day before.
 fn operating_day(trip_feed_id: &str, date: Date, time: Time) -> laravel::Result<Date> {
-    let started = trip_feed_id
-        .rsplit_once('P')
-        .and_then(|(_, hhmmss)| Time::strptime("%H%M%S", hhmmss).ok());
+    let started = trip_feed_id.rsplit_once('P').and_then(|(_, hhmmss)| {
+        let part = |range: std::ops::Range<usize>| hhmmss.get(range)?.parse::<i8>().ok();
+        Time::new(part(0..2)?, part(2..4)?, part(4..6)?, 0).ok()
+    });
 
     Ok(match started {
         Some(started) if started > time => date.yesterday()?,
