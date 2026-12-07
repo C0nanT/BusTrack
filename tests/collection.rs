@@ -1,0 +1,211 @@
+use app::console::collect_departures;
+use app::models::{FailureReason, Outcome, Prediction, SourceRequest, Stop, Trigger};
+use app::seeders;
+use laravel::http::client;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use laravel::time::ZonedDateTime;
+
+const FIXTURE_DEPARTURES: u64 = 24;
+
+fn departures_920652() -> serde_json::Value {
+    serde_json::from_str(include_str!("fixtures/departures_332_920652.json")).unwrap()
+}
+
+fn sao_paulo(datetime: &str) -> ZonedDateTime {
+    format!("{datetime}-03:00[America/Sao_Paulo]").parse().unwrap()
+}
+
+const TUESDAY: &str = "2026-12-08";
+
+#[laravel::test]
+async fn collects_on_a_weekday_inside_the_window(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::initial_stop).await;
+    let http = client::fake()
+        .with("mobilibus.com/api/departures*", departures_920652())
+        .prevent_stray_requests();
+    app.travel_to(sao_paulo(&format!("{TUESDAY}T11:05:00")));
+
+    collect_departures().await?;
+
+    http.assert_sent_count(1);
+    let request = SourceRequest::query().first().await?.unwrap();
+    assert_eq!(request.trigger, Trigger::Automatic);
+    assert_eq!(request.outcome, Outcome::Success);
+
+    let predictions = Prediction::query().get().await?;
+    assert_eq!(predictions.len() as u64, FIXTURE_DEPARTURES);
+    assert!(
+        predictions
+            .iter()
+            .all(|prediction| prediction.trigger == Trigger::Automatic)
+    );
+    assert!(
+        predictions
+            .iter()
+            .all(|prediction| prediction.observed_at == laravel::now().timestamp())
+    );
+
+    let live = Prediction::query()
+        .filter(Prediction::trip_feed_id.eq("3172899S700449P091700"))
+        .first()
+        .await?
+        .unwrap();
+    assert_eq!(live.route_short_name, "670");
+    assert!(live.live);
+    assert_eq!(live.vehicle_id.as_deref(), Some("23340"));
+    assert_eq!(live.expected_at, sao_paulo(&format!("{TUESDAY}T09:38:38")).timestamp());
+    assert_eq!(live.gps_at, Some(sao_paulo(&format!("{TUESDAY}T09:34:44")).timestamp()));
+    assert_eq!(live.scheduled_at, None);
+
+    let scheduled = Prediction::query()
+        .filter(Prediction::trip_feed_id.eq("3172899S700449P100700"))
+        .first()
+        .await?
+        .unwrap();
+    assert!(!scheduled.live);
+    assert_eq!(scheduled.vehicle_id, None);
+    assert_eq!(scheduled.gps_at, None);
+    assert_eq!(
+        scheduled.scheduled_at,
+        Some(sao_paulo(&format!("{TUESDAY}T10:27:22")).timestamp())
+    );
+    assert_eq!(
+        scheduled.expected_at,
+        sao_paulo(&format!("{TUESDAY}T10:27:22")).timestamp()
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn does_not_collect_on_saturday(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::initial_stop).await;
+    let http = client::fake().with("mobilibus.com/api/departures*", departures_920652());
+    app.travel_to(sao_paulo("2026-12-12T11:05:00"));
+
+    collect_departures().await?;
+
+    http.assert_sent_count(0);
+    assert_eq!(Prediction::query().count().await?, 0);
+    assert_eq!(SourceRequest::query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn does_not_collect_after_the_window(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::initial_stop).await;
+    let http = client::fake().with("mobilibus.com/api/departures*", departures_920652());
+    app.travel_to(sao_paulo(&format!("{TUESDAY}T13:00:00")));
+
+    collect_departures().await?;
+
+    http.assert_sent_count(0);
+    assert_eq!(Prediction::query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_window_includes_its_start_and_excludes_its_end(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::initial_stop).await;
+    let http = client::fake().with("mobilibus.com/api/departures*", departures_920652());
+
+    app.travel_to(sao_paulo(&format!("{TUESDAY}T11:00:00")));
+    collect_departures().await?;
+    http.assert_sent_count(1);
+
+    app.travel_to(sao_paulo(&format!("{TUESDAY}T11:59:59")));
+    collect_departures().await?;
+    http.assert_sent_count(2);
+
+    app.travel_to(sao_paulo(&format!("{TUESDAY}T12:00:00")));
+    collect_departures().await?;
+    http.assert_sent_count(2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn opening_the_page_records_adhoc_predictions(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::initial_stop).await;
+    let _http = client::fake().with("mobilibus.com/api/departures*", departures_920652());
+    app.travel_to(sao_paulo(&format!("{TUESDAY}T15:00:00")));
+
+    app.get("/").await.assert_ok();
+
+    let predictions = Prediction::query().get().await?;
+    assert_eq!(predictions.len() as u64, FIXTURE_DEPARTURES);
+    assert!(
+        predictions
+            .iter()
+            .all(|prediction| prediction.trigger == Trigger::Adhoc)
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_query_reused_from_the_last_thirty_seconds_records_nothing_new(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::initial_stop).await;
+    let http = client::fake().with("mobilibus.com/api/departures*", departures_920652());
+    app.travel_to(sao_paulo(&format!("{TUESDAY}T11:05:00")));
+
+    app.get("/").await.assert_ok();
+    app.travel(20.seconds());
+    collect_departures().await?;
+
+    http.assert_sent_count(1);
+    assert_eq!(SourceRequest::query().count().await?, 1);
+    assert_eq!(Prediction::query().count().await?, FIXTURE_DEPARTURES);
+
+    app.travel(40.seconds());
+    collect_departures().await?;
+
+    http.assert_sent_count(2);
+    assert_eq!(Prediction::query().count().await?, 2 * FIXTURE_DEPARTURES);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_source_failure_is_recorded_and_the_other_stops_are_still_collected(app: Application) -> laravel::Result<()> {
+    let failing = create!(Stop::factory() { source_stop_id: 111111 }).await?;
+    let working = create!(Stop::factory() { source_stop_id: 920652 }).await?;
+    let http = client::fake()
+        .with("mobilibus.com/api/departures*stop_id=111111", 503)
+        .with("mobilibus.com/api/departures*", departures_920652())
+        .prevent_stray_requests();
+    app.travel_to(sao_paulo(&format!("{TUESDAY}T11:05:00")));
+
+    collect_departures().await?;
+
+    http.assert_sent_count(2);
+    let failure = SourceRequest::query()
+        .filter(SourceRequest::stop_id.eq(failing.id))
+        .first()
+        .await?
+        .unwrap();
+    assert_eq!(failure.outcome, Outcome::Failure);
+    assert_eq!(failure.failure_reason, Some(FailureReason::Http));
+    assert_eq!(failure.http_status, Some(503));
+    assert_eq!(failure.trigger, Trigger::Automatic);
+
+    assert_eq!(
+        Prediction::query()
+            .filter(Prediction::stop_id.eq(failing.id))
+            .count()
+            .await?,
+        0
+    );
+    assert_eq!(
+        Prediction::query()
+            .filter(Prediction::stop_id.eq(working.id))
+            .count()
+            .await?,
+        FIXTURE_DEPARTURES
+    );
+
+    Ok(())
+}

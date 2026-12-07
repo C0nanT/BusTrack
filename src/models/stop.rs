@@ -1,8 +1,8 @@
 use laravel::db::Json;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::str::Str;
-use laravel::time::Timestamp;
 use laravel::time::civil::{self, Time};
+use laravel::time::{Timestamp, ZonedDateTime};
 
 pub const SIM_PROJECT_ID: i32 = 332;
 
@@ -26,6 +26,15 @@ pub struct Stop {
 impl Stop {
     pub fn heads_to(&self, headsign: &str) -> bool {
         normalize(headsign) == normalize(&self.destination)
+    }
+
+    /// Whether automatic collection runs at this local time; the window ends before `collection_ends_at`.
+    pub fn collects_at(&self, local: &ZonedDateTime) -> bool {
+        let weekday = local.weekday().to_monday_one_offset();
+        let time = local.time();
+        self.collection_weekdays.contains(&weekday)
+            && time >= self.collection_starts_at
+            && time < self.collection_ends_at
     }
 }
 

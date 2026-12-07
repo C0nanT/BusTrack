@@ -1,13 +1,13 @@
 use laravel::cache;
 use laravel::http::client::{self, Client};
-use laravel::model::create;
+use laravel::model::{create, row};
 use laravel::prelude::*;
-use laravel::time::Timestamp;
 use laravel::time::civil::Time;
+use laravel::time::{Timestamp, ZonedDateTime};
 use serde::{Deserialize, Serialize};
 use std::time::Instant;
 
-use crate::models::{FailureReason, Outcome, SourceRequest, Stop, Trigger};
+use crate::models::{FailureReason, Outcome, Prediction, SourceRequest, Stop, Trigger};
 
 pub const TIMEZONE: &str = "America/Sao_Paulo";
 const ENDPOINT: &str = "https://mobilibus.com/api/departures";
@@ -21,6 +21,8 @@ pub struct Departure {
     pub headsign: String,
     pub expected_at: Timestamp,
     pub live: bool,
+    pub vehicle_id: Option<String>,
+    pub gps_at: Option<Timestamp>,
 }
 
 pub struct Mobilibus {
@@ -61,7 +63,7 @@ impl Mobilibus {
             }
         };
 
-        create!(SourceRequest {
+        let request = create!(SourceRequest {
             stop: stop,
             endpoint: ENDPOINT,
             started_at,
@@ -76,6 +78,7 @@ impl Mobilibus {
 
         match result {
             Ok(departures) => {
+                record_predictions(&request, &departures).await?;
                 cache::put(&key, &departures, 30.seconds()).await?;
                 Ok(departures)
             }
@@ -96,6 +99,31 @@ impl Mobilibus {
     }
 }
 
+async fn record_predictions(request: &SourceRequest, departures: &[Departure]) -> laravel::Result<()> {
+    if departures.is_empty() {
+        return Ok(());
+    }
+
+    let rows = departures.iter().map(|departure| {
+        row!(Prediction {
+            stop_id: request.stop_id,
+            source_request_id: request.id,
+            trip_feed_id: departure.trip_feed_id.clone(),
+            route_short_name: departure.route_short_name.clone(),
+            scheduled_at: (!departure.live).then_some(departure.expected_at),
+            expected_at: departure.expected_at,
+            live: departure.live,
+            vehicle_id: departure.vehicle_id.clone(),
+            gps_at: departure.gps_at,
+            observed_at: request.started_at,
+            trigger: request.trigger,
+        })
+    });
+    Prediction::insert(rows).await?;
+
+    Ok(())
+}
+
 fn classify(error: &client::Error) -> (FailureReason, Option<i32>) {
     match error {
         client::Error::Connection(error) if error.is_timeout() => (FailureReason::Timeout, None),
@@ -107,7 +135,8 @@ fn classify(error: &client::Error) -> (FailureReason, Option<i32>) {
 
 fn departures_from(board: Board) -> laravel::Result<Vec<Departure>> {
     // The API sends wall-clock times without a date, relative to the local service day.
-    let today = laravel::now().in_tz(TIMEZONE)?.date();
+    let now = laravel::now().in_tz(TIMEZONE)?;
+    let today = now.date();
     let mut departures = Vec::new();
 
     for trip in board.trips {
@@ -121,11 +150,27 @@ fn departures_from(board: Board) -> laravel::Result<Vec<Departure>> {
                 headsign: trip.headsign.clone(),
                 expected_at: date.to_datetime(departure.time).in_tz(TIMEZONE)?.timestamp(),
                 live: departure.vehicle_id.is_some() || departure.gps_time.is_some(),
+                vehicle_id: departure.vehicle_id,
+                gps_at: match departure.gps_time {
+                    Some(time) => Some(last_fix_at(&now, time)?),
+                    None => None,
+                },
             });
         }
     }
 
     Ok(departures)
+}
+
+/// The GPS fix time has no date; a fix later than now was taken before midnight.
+fn last_fix_at(now: &ZonedDateTime, time: Time) -> laravel::Result<Timestamp> {
+    let today = now.date().to_datetime(time).in_tz(TIMEZONE)?;
+    let fix = if today.timestamp() > now.timestamp() {
+        now.date().yesterday()?.to_datetime(time).in_tz(TIMEZONE)?
+    } else {
+        today
+    };
+    Ok(fix.timestamp())
 }
 
 impl Default for Mobilibus {
@@ -155,5 +200,5 @@ struct RawDeparture {
     time: Time,
     next_day: bool,
     vehicle_id: Option<String>,
-    gps_time: Option<String>,
+    gps_time: Option<Time>,
 }
