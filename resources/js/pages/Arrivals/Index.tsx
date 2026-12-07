@@ -16,6 +16,7 @@ interface StopArrivals {
     name: string;
     destination: string;
     arrivals: Arrival[];
+    sourceFailure: { lastSuccessAt: string | null } | null;
 }
 
 interface Props {
@@ -54,6 +55,12 @@ function StopBoard({ stop }: { stop: StopArrivals }) {
                     Ponto {stop.code} · sentido {stop.destination}
                 </p>
             </div>
+
+            {stop.sourceFailure && (
+                <p role="alert" className="rounded-lg bg-amber-100 p-3 text-sm text-amber-900">
+                    SIM sem dados{stop.sourceFailure.lastSuccessAt && ` desde ${stop.sourceFailure.lastSuccessAt}`}
+                </p>
+            )}
 
             {next === undefined ? (
                 <p className="rounded-lg bg-white p-4 text-sm text-zinc-500 shadow-sm">Nenhum ônibus previsto.</p>

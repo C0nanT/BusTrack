@@ -1,4 +1,4 @@
-use app::models::Stop;
+use app::models::{FailureReason, Outcome, SourceRequest, Stop, Trigger};
 use app::seeders;
 use laravel::http::client;
 use laravel::model::create;
@@ -108,4 +108,109 @@ async fn polling_reloads_the_arrivals(app: Application) {
         .equals("stops.0.arrivals.0.minutes", 2);
 
     http.assert_sent_count(2);
+}
+
+#[laravel::test]
+async fn every_source_call_is_recorded(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::initial_stop).await;
+    let _http = client::fake().with("mobilibus.com/api/departures*", departures_920652());
+    app.travel_to(sao_paulo("09:35:06"));
+
+    app.get("/").await.assert_ok();
+
+    let requests = SourceRequest::query().get().await?;
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].outcome, Outcome::Success);
+    assert_eq!(requests[0].trigger, Trigger::Adhoc);
+    assert!(requests[0].trips_count.unwrap() > 0);
+    assert!(requests[0].endpoint.contains("mobilibus.com/api/departures"));
+    assert_eq!(requests[0].failure_reason, None);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn opening_the_page_twice_within_thirty_seconds_calls_the_source_once(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::initial_stop).await;
+    let http = client::fake().with("mobilibus.com/api/departures*", departures_920652());
+    app.travel_to(sao_paulo("09:35:06"));
+
+    app.get("/").await.assert_ok();
+    app.travel(20.seconds());
+    app.get("/")
+        .await
+        .assert_inertia()
+        .equals("stops.0.arrivals.0.minutes", 3);
+
+    http.assert_sent_count(1);
+    assert_eq!(SourceRequest::query().count().await?, 1);
+
+    app.travel(11.seconds());
+    app.get("/").await.assert_ok();
+    http.assert_sent_count(2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_failed_call_shows_the_banner_with_the_last_successful_time(app: Application) {
+    app.seed(seeders::initial_stop).await;
+    let _http = client::fake()
+        .with(
+            "mobilibus.com/api/departures*",
+            client::sequence()
+                .push(departures_920652())
+                .push(client::response().status(503)),
+        )
+        .prevent_stray_requests();
+    app.travel_to(sao_paulo("09:35:06"));
+    app.get("/")
+        .await
+        .assert_inertia()
+        .equals("stops.0.sourceFailure", serde_json::Value::Null);
+
+    app.travel(1.minute());
+    app.get("/")
+        .await
+        .assert_inertia()
+        .has_count("stops.0.arrivals", 0)
+        .equals("stops.0.sourceFailure.lastSuccessAt", "09:35");
+}
+
+#[laravel::test]
+async fn failures_are_recorded_with_their_reason(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::initial_stop).await;
+    let http = client::fake()
+        .with(
+            "mobilibus.com/api/departures*",
+            client::sequence()
+                .push(client::response().status(503))
+                .push(json!({ "unexpected": true }))
+                .push(client::failed_connection()),
+        )
+        .prevent_stray_requests();
+
+    for _ in 0..3 {
+        app.get("/").await.assert_ok();
+    }
+
+    http.assert_sent_count(3);
+    let requests = SourceRequest::query().order_by(SourceRequest::id.asc()).get().await?;
+    let reasons: Vec<_> = requests.iter().map(|request| request.failure_reason).collect();
+    assert_eq!(
+        reasons,
+        [
+            Some(FailureReason::Http),
+            Some(FailureReason::UnexpectedFormat),
+            Some(FailureReason::Connection)
+        ]
+    );
+    assert_eq!(requests[0].http_status, Some(503));
+    assert!(
+        requests
+            .iter()
+            .all(|request| request.outcome == Outcome::Failure && request.trips_count.is_none())
+    );
+
+    Ok(())
 }
