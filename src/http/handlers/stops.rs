@@ -125,7 +125,7 @@ pub async fn store(mobilibus: Inject<Mobilibus>, Valid(form): Valid<StoreStop>) 
 
     let registered = Stop::query()
         .filter(Stop::project_id.eq(SIM_PROJECT_ID))
-        .filter(Stop::source_stop_id.eq(found.source_stop_id))
+        .filter(Stop::source_stop_id.eq(found.stop_id))
         .exists()
         .await?;
     if registered {
@@ -134,7 +134,7 @@ pub async fn store(mobilibus: Inject<Mobilibus>, Valid(form): Valid<StoreStop>) 
 
     create!(Stop {
         project_id: SIM_PROJECT_ID,
-        source_stop_id: found.source_stop_id,
+        source_stop_id: found.stop_id,
         code: found.code,
         name: found.name,
         address: found.address,
@@ -172,7 +172,7 @@ pub async fn destroy(stop: Stop) -> laravel::Result<Redirect> {
 
 /// The distinct lines serving the stop with the destinations they announce, so the user can confirm the side of the street.
 async fn lines_of(mobilibus: &Mobilibus, found: &FoundStop) -> laravel::Result<Vec<Line>> {
-    let departures = mobilibus.departures_at(SIM_PROJECT_ID, found.source_stop_id).await?;
+    let departures = mobilibus.preview_departures(SIM_PROJECT_ID, found.stop_id).await?;
 
     let distinct: BTreeSet<(String, String, String)> = departures
         .into_iter()
@@ -194,3 +194,5 @@ async fn lines_of(mobilibus: &Mobilibus, found: &FoundStop) -> laravel::Result<V
         })
         .collect())
 }
+
+pub mod hidden_routes;

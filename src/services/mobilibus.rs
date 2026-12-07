@@ -1,12 +1,17 @@
-use laravel::http::client::Client;
+use laravel::cache;
+use laravel::http::client::{self, Client};
+use laravel::model::create;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::time::civil::Time;
 use serde::{Deserialize, Serialize};
+use std::time::Instant;
 
-use crate::models::Stop;
+use crate::models::{FailureReason, Outcome, SourceRequest, Stop, Trigger};
 
 pub const TIMEZONE: &str = "America/Sao_Paulo";
+const ENDPOINT: &str = "https://mobilibus.com/api/departures";
+const STOPS_ENDPOINT: &str = "https://mobilibus.com/api/stops";
 
 /// Map tiles (zoom 14 indices) covering Florianópolis, scanned to find a stop by its code.
 const TILE_COLUMNS: std::ops::RangeInclusive<u32> = 5978..=5981;
@@ -18,8 +23,7 @@ const MAP_ZOOM: u32 = 16;
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FoundStop {
-    #[serde(rename = "stopId")]
-    pub source_stop_id: i64,
+    pub stop_id: i64,
     pub code: String,
     pub name: String,
     pub address: String,
@@ -28,7 +32,7 @@ pub struct FoundStop {
 }
 
 /// A predicted arrival of one scheduled trip at a stop.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Departure {
     pub trip_feed_id: String,
     pub route_short_name: String,
@@ -51,53 +55,81 @@ impl Mobilibus {
         }
     }
 
-    pub async fn departures(&self, stop: &Stop) -> laravel::Result<Vec<Departure>> {
-        self.departures_at(stop.project_id, stop.source_stop_id).await
+    /// Departures for the stop, reusing a successful query made in the last 30 seconds.
+    /// When the source fails the failure is recorded and the list comes back empty.
+    pub async fn departures(&self, stop: &Stop, trigger: Trigger) -> laravel::Result<Vec<Departure>> {
+        let key = format!("departures:{}", stop.id);
+        if let Some(departures) = cache::get::<Vec<Departure>>(&key).await? {
+            return Ok(departures);
+        }
+
+        let started_at = laravel::now().timestamp();
+        let clock = Instant::now();
+        let result = match self.fetch(stop).await {
+            Ok(board) => Ok(departures_from(board)?),
+            Err(error) => Err(error),
+        };
+        let duration_ms = clock.elapsed().as_millis() as i64;
+
+        let (outcome, failure_reason, http_status, trips_count) = match &result {
+            Ok(departures) => (Outcome::Success, None, None, Some(departures.len() as i32)),
+            Err(error) => {
+                let (reason, status) = classify(error);
+                tracing::warn!(stop_id = stop.id, %error, "mobilibus request failed");
+                (Outcome::Failure, Some(reason), status, None)
+            }
+        };
+
+        create!(SourceRequest {
+            stop: stop,
+            endpoint: ENDPOINT,
+            started_at,
+            duration_ms,
+            outcome,
+            failure_reason,
+            http_status,
+            trigger,
+            trips_count,
+        })
+        .await?;
+
+        match result {
+            Ok(departures) => {
+                cache::put(&key, &departures, 30.seconds()).await?;
+                Ok(departures)
+            }
+            Err(_) => Ok(Vec::new()),
+        }
     }
 
-    pub async fn departures_at(&self, project_id: i32, source_stop_id: i64) -> laravel::Result<Vec<Departure>> {
-        let board: Board = self
-            .http
-            .get("https://mobilibus.com/api/departures")
+    async fn fetch(&self, stop: &Stop) -> Result<Board, client::Error> {
+        self.fetch_board(stop.project_id, stop.source_stop_id).await
+    }
+
+    async fn fetch_board(&self, project_id: i32, source_stop_id: i64) -> Result<Board, client::Error> {
+        self.http
+            .get(ENDPOINT)
             .query([
                 ("project_id", project_id.to_string()),
                 ("stop_id", source_stop_id.to_string()),
             ])
             .ensure_successful()
             .await?
-            .json()?;
-
-        // The API sends wall-clock times without a date, relative to the local service day.
-        let today = laravel::now().in_tz(TIMEZONE)?.date();
-        let mut departures = Vec::new();
-
-        for trip in board.trips {
-            for departure in trip.departures {
-                let date = if departure.next_day { today.tomorrow()? } else { today };
-
-                departures.push(Departure {
-                    trip_feed_id: departure.trip_feed_id,
-                    route_short_name: trip.short_name.clone(),
-                    route_long_name: trip.long_name.clone(),
-                    headsign: trip.headsign.clone(),
-                    expected_at: date.to_datetime(departure.time).in_tz(TIMEZONE)?.timestamp(),
-                    live: departure.vehicle_id.is_some() || departure.gps_time.is_some(),
-                });
-            }
-        }
-
-        Ok(departures)
+            .json()
     }
-}
 
-impl Mobilibus {
+    /// Departures of a stop that is not registered yet, so there is no stop to log the query against.
+    pub async fn preview_departures(&self, project_id: i32, source_stop_id: i64) -> laravel::Result<Vec<Departure>> {
+        departures_from(self.fetch_board(project_id, source_stop_id).await?)
+    }
+
     /// The API has no lookup by code, so scan the map tiles around the city until the stop shows up.
     pub async fn find_stop(&self, project_id: i32, code: &str) -> laravel::Result<Option<FoundStop>> {
         for column in TILE_COLUMNS {
             for row in TILE_ROWS {
                 let stops: Vec<FoundStop> = self
                     .http
-                    .get("https://mobilibus.com/api/stops")
+                    .get(STOPS_ENDPOINT)
                     .query([
                         ("project_id", project_id.to_string()),
                         ("tile", format!("{column},{row},{MAP_ZOOM}")),
@@ -118,6 +150,38 @@ impl Mobilibus {
 
         Ok(None)
     }
+}
+
+fn classify(error: &client::Error) -> (FailureReason, Option<i32>) {
+    match error {
+        client::Error::Connection(error) if error.is_timeout() => (FailureReason::Timeout, None),
+        client::Error::Status(response) => (FailureReason::Http, Some(i32::from(response.status().as_u16()))),
+        client::Error::Decode(_) => (FailureReason::UnexpectedFormat, None),
+        _ => (FailureReason::Connection, None),
+    }
+}
+
+fn departures_from(board: Board) -> laravel::Result<Vec<Departure>> {
+    // The API sends wall-clock times without a date, relative to the local service day.
+    let today = laravel::now().in_tz(TIMEZONE)?.date();
+    let mut departures = Vec::new();
+
+    for trip in board.trips {
+        for departure in trip.departures {
+            let date = if departure.next_day { today.tomorrow()? } else { today };
+
+            departures.push(Departure {
+                trip_feed_id: departure.trip_feed_id,
+                route_short_name: trip.short_name.clone(),
+                route_long_name: trip.long_name.clone(),
+                headsign: trip.headsign.clone(),
+                expected_at: date.to_datetime(departure.time).in_tz(TIMEZONE)?.timestamp(),
+                live: departure.vehicle_id.is_some() || departure.gps_time.is_some(),
+            });
+        }
+    }
+
+    Ok(departures)
 }
 
 impl Default for Mobilibus {
