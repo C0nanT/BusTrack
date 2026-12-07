@@ -6,6 +6,7 @@ use crate::http::handlers::{arrivals, stops};
 
 pub fn routes(route: &mut Router) {
     route.get("/", arrivals::index);
+    resource!(stops);
     resource!(stops::hidden_routes::{store, destroy});
 
     route
