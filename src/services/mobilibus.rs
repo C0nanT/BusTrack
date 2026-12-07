@@ -2,7 +2,7 @@ use laravel::cache;
 use laravel::http::client::{self, Client};
 use laravel::model::{create, row};
 use laravel::prelude::*;
-use laravel::time::civil::Time;
+use laravel::time::civil::{Date, Time};
 use laravel::time::{Timestamp, ZonedDateTime};
 use serde::{Deserialize, Serialize};
 use std::time::Instant;
@@ -42,6 +42,12 @@ pub struct Departure {
     pub live: bool,
     pub vehicle_id: Option<String>,
     pub gps_at: Option<Timestamp>,
+    /// Position of this stop along the trip.
+    pub stop_sequence: i32,
+    /// Position the live vehicle has reached along the trip; `-1` before it starts.
+    pub vehicle_stop_sequence: Option<i32>,
+    /// The service day the trip started on, which a trip crossing midnight keeps.
+    pub operating_on: Date,
 }
 
 pub struct Mobilibus {
@@ -171,6 +177,9 @@ async fn record_predictions(request: &SourceRequest, departures: &[Departure]) -
             live: departure.live,
             vehicle_id: departure.vehicle_id.clone(),
             gps_at: departure.gps_at,
+            stop_sequence: Some(departure.stop_sequence),
+            vehicle_stop_sequence: departure.vehicle_stop_sequence,
+            operating_on: Some(departure.operating_on),
             observed_at: request.started_at,
             trigger: request.trigger,
         })
@@ -198,6 +207,7 @@ fn departures_from(board: Board) -> laravel::Result<Vec<Departure>> {
     for trip in board.trips {
         for departure in trip.departures {
             let date = if departure.next_day { today.tomorrow()? } else { today };
+            let operating_on = operating_day(&departure.trip_feed_id, date, departure.time)?;
 
             departures.push(Departure {
                 trip_feed_id: departure.trip_feed_id,
@@ -211,11 +221,27 @@ fn departures_from(board: Board) -> laravel::Result<Vec<Departure>> {
                     Some(time) => Some(last_fix_at(&now, time)?),
                     None => None,
                 },
+                stop_sequence: trip.stop_sequence,
+                vehicle_stop_sequence: departure.stop_sequence,
+                operating_on,
             });
         }
     }
 
     Ok(departures)
+}
+
+/// The feed id ends with the trip's start time at its origin (`...P234500`), so a stop time
+/// earlier in the day than that start means the trip began the day before.
+fn operating_day(trip_feed_id: &str, date: Date, time: Time) -> laravel::Result<Date> {
+    let started = trip_feed_id
+        .rsplit_once('P')
+        .and_then(|(_, hhmmss)| Time::strptime("%H%M%S", hhmmss).ok());
+
+    Ok(match started {
+        Some(started) if started > time => date.yesterday()?,
+        _ => date,
+    })
 }
 
 /// The GPS fix time has no date; a fix later than now was taken before midnight.
@@ -246,6 +272,7 @@ struct Trip {
     headsign: String,
     short_name: String,
     long_name: String,
+    stop_sequence: i32,
     departures: Vec<RawDeparture>,
 }
 
@@ -257,4 +284,5 @@ struct RawDeparture {
     next_day: bool,
     vehicle_id: Option<String>,
     gps_time: Option<Time>,
+    stop_sequence: Option<i32>,
 }

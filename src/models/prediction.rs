@@ -1,5 +1,6 @@
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
+use laravel::time::civil::Date;
 
 use crate::models::{SourceRequest, Stop, Trigger};
 
@@ -17,6 +18,10 @@ pub struct Prediction {
     pub live: bool,
     pub vehicle_id: Option<String>,
     pub gps_at: Option<Timestamp>,
+    /// Position of the stop along the trip; missing on rows recorded before it was kept.
+    pub stop_sequence: Option<i32>,
+    pub vehicle_stop_sequence: Option<i32>,
+    pub operating_on: Option<Date>,
     pub observed_at: Timestamp,
     pub trigger: Trigger,
     pub created_at: Timestamp,

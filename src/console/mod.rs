@@ -2,7 +2,7 @@ mod inspire;
 
 use laravel::schedule::{self, Schedule};
 
-use crate::models::{Stop, Trigger};
+use crate::models::{Passage, Stop, Trigger};
 use crate::services::mobilibus::{Mobilibus, TIMEZONE};
 
 #[schedule::tasks]
@@ -25,6 +25,9 @@ pub async fn collect_departures() -> laravel::Result<()> {
         }
         if let Err(error) = mobilibus.departures(&stop, Trigger::Automatic).await {
             tracing::error!(stop_id = stop.id, %error, "collecting departures failed");
+        }
+        if let Err(error) = Passage::detect(&stop).await {
+            tracing::error!(stop_id = stop.id, %error, "detecting passages failed");
         }
     }
 
