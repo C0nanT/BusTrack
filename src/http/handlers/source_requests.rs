@@ -8,6 +8,8 @@ use crate::models::{FailureReason, Outcome, SourceRequest, Stop, Trigger};
 use crate::services::mobilibus::TIMEZONE;
 
 const PER_PAGE: u64 = 25;
+/// Days looked back for missed collections when no day is picked.
+const MISSED_LOOKBACK_DAYS: i32 = 14;
 
 #[laravel::query]
 #[derive(Serialize)]
@@ -38,6 +40,75 @@ struct SourceRequestRow {
 struct StopOption {
     id: i64,
     name: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MissedCollection {
+    date: Date,
+    stop_id: i64,
+    stop_name: String,
+}
+
+/// Window days that already ended with no query inside the window.
+/// An adhoc query counts: the task reuses a recent one instead of writing its own row.
+async fn missed_collections(filters: &Filters) -> laravel::Result<Vec<MissedCollection>> {
+    let now = laravel::now();
+    let today = now.in_tz(TIMEZONE)?.date();
+    let days: Vec<Date> = match filters.day {
+        Some(day) => vec![day],
+        None => (0..MISSED_LOOKBACK_DAYS)
+            .map(|ago| today.checked_sub(ago.days()))
+            .collect::<Result<_, _>>()?,
+    };
+    let (Some(first), Some(last)) = (days.iter().min(), days.iter().max()) else {
+        return Ok(Vec::new());
+    };
+    let from = first.in_tz(TIMEZONE)?.timestamp();
+    let until = last.tomorrow()?.in_tz(TIMEZONE)?.timestamp();
+
+    let stops = Stop::query()
+        .filter(filters.stop.map(|stop| Stop::id.eq(stop)))
+        .order_by(Stop::id.asc())
+        .get()
+        .await?;
+    let requests = SourceRequest::query()
+        .filter(SourceRequest::started_at.ge(from))
+        .filter(SourceRequest::started_at.lt(until))
+        .get()
+        .await?;
+
+    let mut missed = Vec::new();
+    for day in days {
+        for stop in &stops {
+            let weekday = day.weekday().to_monday_one_offset();
+            let window_end = day.to_datetime(stop.collection_ends_at).in_tz(TIMEZONE)?.timestamp();
+            if !stop.collection_weekdays.contains(&weekday)
+                || window_end > now.timestamp()
+                || window_end <= stop.created_at
+            {
+                continue;
+            }
+
+            let collected = requests.iter().any(|request| {
+                request.stop_id == stop.id
+                    && request
+                        .started_at
+                        .in_tz(TIMEZONE)
+                        .is_ok_and(|local| local.date() == day && stop.collects_at(&local))
+            });
+            if !collected {
+                missed.push(MissedCollection {
+                    date: day,
+                    stop_id: stop.id,
+                    stop_name: stop.name.clone(),
+                });
+            }
+        }
+    }
+    missed.sort_by(|a, b| b.date.cmp(&a.date).then(a.stop_id.cmp(&b.stop_id)));
+
+    Ok(missed)
 }
 
 pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
@@ -88,8 +159,10 @@ pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
         })
         .collect();
 
+    let missed_collections = missed_collections(&filters).await?;
+
     Ok(inertia::render(
         "SourceRequests/Index",
-        props! { requests, stops, filters },
+        props! { requests, stops, filters, missedCollections => missed_collections },
     ))
 }
