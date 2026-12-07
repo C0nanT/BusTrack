@@ -1,20 +1,11 @@
 import { Head, Link, router } from '@inertiajs/react';
 
-interface Stop {
-    id: number;
-    code: string;
-    name: string;
-    address: string;
-    destination: string;
-    collectionWeekdays: number[];
-    collectionStartsAt: string;
-    collectionEndsAt: string;
-}
+import type { StopForm } from '../../types';
 
 const DAY_NAMES = ['', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 
-export default function Index({ stops }: { stops: Stop[] }) {
-    const destroy = (stop: Stop) => {
+export default function Index({ stops }: { stops: StopForm[] }) {
+    const destroy = (stop: StopForm) => {
         if (window.confirm(`Apagar o ponto ${stop.code}?`)) {
             router.delete(`/stops/${stop.id}`);
         }

@@ -1,9 +1,11 @@
 import { Head, Link, router } from '@inertiajs/react';
 
+import type { Paginated } from '../../types';
+
 interface Row {
     id: number;
     startedAt: string;
-    stopName: string;
+    stopName: string | null;
     endpoint: string;
     outcome: 'success' | 'failure';
     failureReason: 'timeout' | 'http' | 'unexpected_format' | 'connection' | null;
@@ -20,13 +22,7 @@ interface MissedCollection {
 }
 
 interface Props {
-    requests: {
-        data: Row[];
-        prev_page_url: string | null;
-        next_page_url: string | null;
-        current_page: number;
-        last_page: number;
-    };
+    requests: Paginated<Row>;
     stops: { id: number; name: string }[];
     missedCollections: MissedCollection[];
     filters: { day: string | null; stop: number | null; only_failures: boolean };
@@ -174,7 +170,7 @@ function RequestCard({ request }: { request: Row }) {
                     {failed ? 'falha' : 'sucesso'}
                 </p>
             </div>
-            <p>{request.stopName}</p>
+            <p>{request.stopName ?? 'Busca de ponto (cadastro)'}</p>
             <p className="truncate text-zinc-500">{request.endpoint}</p>
             {failed && request.failureReason && (
                 <p className="text-amber-900">

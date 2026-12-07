@@ -1,8 +1,10 @@
 use laravel::db::Json;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::str::Str;
-use laravel::time::civil::{self, Time};
+use laravel::time::civil::{self, Date, Time};
 use laravel::time::{Timestamp, ZonedDateTime};
+
+use crate::services::mobilibus::TIMEZONE;
 
 pub const SIM_PROJECT_ID: i32 = 332;
 
@@ -30,11 +32,23 @@ impl Stop {
 
     /// Whether automatic collection runs at this local time; the window ends before `collection_ends_at`.
     pub fn collects_at(&self, local: &ZonedDateTime) -> bool {
-        let weekday = local.weekday().to_monday_one_offset();
         let time = local.time();
-        self.collection_weekdays.contains(&weekday)
-            && time >= self.collection_starts_at
-            && time < self.collection_ends_at
+        self.collects_on(local.date()) && time >= self.collection_starts_at && time < self.collection_ends_at
+    }
+
+    pub fn collects_on(&self, day: Date) -> bool {
+        self.collection_weekdays.contains(&day.weekday().to_monday_one_offset())
+    }
+
+    /// When the collection window of `day` closes, or `None` if the stop does not collect that day.
+    pub fn window_end_on(&self, day: Date) -> laravel::Result<Option<Timestamp>> {
+        if !self.collects_on(day) {
+            return Ok(None);
+        }
+
+        Ok(Some(
+            day.to_datetime(self.collection_ends_at).in_tz(TIMEZONE)?.timestamp(),
+        ))
     }
 }
 

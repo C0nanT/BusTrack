@@ -1,11 +1,10 @@
-use app::models::Stop;
+mod common;
+
+use app::models::{FailureReason, Outcome, SourceRequest, Stop, Trigger};
+use common::fixture;
 use laravel::http::client;
 use laravel::model::create;
 use laravel::testing::prelude::*;
-
-fn fixture(json: &str) -> serde_json::Value {
-    serde_json::from_str(json).unwrap()
-}
 
 fn mobilibus() -> client::HttpFake {
     client::fake()
@@ -193,10 +192,12 @@ async fn a_stop_destination_and_window_can_be_edited(app: Application) -> larave
 async fn a_stop_can_be_deleted(app: Application) -> laravel::Result<()> {
     let _http = mobilibus();
     let stop = Stop::factory().create().await?;
+    create!(SourceRequest::factory() { stop: &stop }).await?;
 
     app.delete(format!("/stops/{}", stop.id)).await.assert_redirect();
 
     app.assert_model_missing(&stop).await;
+    app.assert_database_empty("source_requests").await;
 
     Ok(())
 }
@@ -210,4 +211,91 @@ async fn the_home_page_shows_every_registered_stop(app: Application) -> laravel:
     app.get("/").await.assert_inertia().has_count("stops", 2);
 
     Ok(())
+}
+
+#[laravel::test]
+async fn every_call_made_by_the_lookup_is_recorded(app: Application) -> laravel::Result<()> {
+    let _http = mobilibus();
+
+    app.get("/stops/create?code=11172").await.assert_ok();
+
+    let requests = SourceRequest::query().order_by(SourceRequest::id.asc()).get().await?;
+    // 15 map tiles are scanned before the stop shows up, then its departures are previewed.
+    assert_eq!(requests.len(), 16);
+    assert!(requests.iter().all(|request| request.stop_id.is_none()
+        && request.trigger == Trigger::Adhoc
+        && request.outcome == Outcome::Success));
+    assert!(
+        requests[..15]
+            .iter()
+            .all(|request| request.endpoint.contains("/api/stops"))
+    );
+    assert!(requests[15].endpoint.contains("/api/departures"));
+    assert_eq!(requests[15].trips_count, Some(24));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_source_failure_during_lookup_is_shown_and_recorded(app: Application) -> laravel::Result<()> {
+    let _http = client::fake()
+        .with("mobilibus.com/api/stops*", client::response().status(503))
+        .prevent_stray_requests();
+
+    app.get("/stops/create?code=11172")
+        .await
+        .assert_inertia()
+        .component("Stops/Create")
+        .equals("sourceUnavailable", true)
+        .equals("notFound", false)
+        .missing("stop")
+        .etc();
+
+    let request = SourceRequest::query().first().await?.unwrap();
+    assert_eq!(request.outcome, Outcome::Failure);
+    assert_eq!(request.failure_reason, Some(FailureReason::Http));
+    assert_eq!(request.http_status, Some(503));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_source_failure_during_preview_still_shows_the_stop(app: Application) {
+    let _http = client::fake()
+        .with(
+            "mobilibus.com/api/stops*tile=5981%2C9499%2C16",
+            fixture(include_str!("fixtures/stops_332_tile_5981_9499_16.json")),
+        )
+        .with("mobilibus.com/api/stops*", json!([]))
+        .with("mobilibus.com/api/departures*", client::failed_connection())
+        .prevent_stray_requests();
+
+    app.get("/stops/create?code=11172")
+        .await
+        .assert_inertia()
+        .equals("sourceUnavailable", true)
+        .equals("stop.stopId", 920652)
+        .has_count("lines", 0)
+        .etc();
+}
+
+#[laravel::test]
+async fn a_source_failure_while_saving_is_a_clear_error(app: Application) {
+    let _http = client::fake()
+        .with("mobilibus.com/api/stops*", client::response().status(503))
+        .prevent_stray_requests();
+
+    app.post("/stops")
+        .from("/stops/create")
+        .json(json!({
+            "code": "11172",
+            "destination": "TICEN",
+            "collection_weekdays": [1],
+            "collection_starts_at": "11:00",
+            "collection_ends_at": "12:00",
+        }))
+        .await
+        .assert_invalid_messages(&[("code", "não respondeu")]);
+
+    app.assert_database_empty("stops").await;
 }

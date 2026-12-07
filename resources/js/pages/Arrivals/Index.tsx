@@ -23,23 +23,22 @@ interface StopArrivals {
     arrivals: Arrival[];
     hiddenRoutes: HiddenLine[];
     sourceFailure: { lastSuccessAt: string | null } | null;
+    updatedAt: string | null;
 }
 
 interface Props {
     stops: StopArrivals[];
-    fetchedAt: string;
 }
 
-export default function Index({ stops, fetchedAt }: Props) {
-    usePoll(30_000, { only: ['stops', 'fetchedAt'] });
+export default function Index({ stops }: Props) {
+    usePoll(30_000, { only: ['stops'] });
 
     return (
         <>
             <Head title="Chegadas" />
             <main className="mx-auto flex min-h-screen max-w-md flex-col gap-6 bg-zinc-50 px-4 py-6 text-zinc-900">
-                <header className="flex items-baseline justify-between">
+                <header>
                     <h1 className="text-xl font-semibold">Chegadas</h1>
-                    <UpdatedAgo fetchedAt={fetchedAt} />
                 </header>
 
                 {stops.map((stop) => (
@@ -74,6 +73,7 @@ function StopBoard({ stop }: { stop: StopArrivals }) {
                 <p className="text-sm text-zinc-500">
                     Ponto {stop.code} · sentido {stop.destination}
                 </p>
+                {stop.updatedAt && <UpdatedAgo updatedAt={stop.updatedAt} />}
             </div>
 
             {stop.sourceFailure && (
@@ -200,16 +200,21 @@ function SourceBadge({ live, highlighted }: { live: boolean; highlighted: boolea
     );
 }
 
-function UpdatedAgo({ fetchedAt }: { fetchedAt: string }) {
-    const [now, setNow] = useState(() => Date.now());
+function UpdatedAgo({ updatedAt }: { updatedAt: string }) {
+    const [now, setNow] = useState<number | null>(null);
 
     useEffect(() => {
+        setNow(Date.now());
         const timer = setInterval(() => setNow(Date.now()), 1_000);
 
         return () => clearInterval(timer);
     }, []);
 
-    const seconds = Math.max(0, Math.round((now - Date.parse(fetchedAt)) / 1_000));
+    if (now === null) {
+        return null;
+    }
+
+    const seconds = Math.max(0, Math.round((now - Date.parse(updatedAt)) / 1_000));
 
     return <p className="text-sm text-zinc-500">atualizado há {seconds} s</p>;
 }

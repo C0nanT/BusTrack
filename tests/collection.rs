@@ -1,20 +1,14 @@
+mod common;
+
 use app::console::collect_departures;
 use app::models::{FailureReason, Outcome, Prediction, SourceRequest, Stop, Trigger};
 use app::seeders;
+use common::{departures_920652, sao_paulo};
 use laravel::http::client;
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::time::ZonedDateTime;
 
 const FIXTURE_DEPARTURES: u64 = 24;
-
-fn departures_920652() -> serde_json::Value {
-    serde_json::from_str(include_str!("fixtures/departures_332_920652.json")).unwrap()
-}
-
-fn sao_paulo(datetime: &str) -> ZonedDateTime {
-    format!("{datetime}-03:00[America/Sao_Paulo]").parse().unwrap()
-}
 
 const TUESDAY: &str = "2026-12-08";
 
@@ -147,7 +141,9 @@ async fn opening_the_page_records_adhoc_predictions(app: Application) -> laravel
 }
 
 #[laravel::test]
-async fn a_query_reused_from_the_last_thirty_seconds_records_nothing_new(app: Application) -> laravel::Result<()> {
+async fn the_task_records_a_query_reused_from_the_page_as_automatic_predictions(
+    app: Application,
+) -> laravel::Result<()> {
     app.seed(seeders::initial_stop).await;
     let http = client::fake().with("mobilibus.com/api/departures*", departures_920652());
     app.travel_to(sao_paulo(&format!("{TUESDAY}T11:05:00")));
@@ -157,14 +153,46 @@ async fn a_query_reused_from_the_last_thirty_seconds_records_nothing_new(app: Ap
     collect_departures().await?;
 
     http.assert_sent_count(1);
+    let request = SourceRequest::query().first().await?.unwrap();
     assert_eq!(SourceRequest::query().count().await?, 1);
-    assert_eq!(Prediction::query().count().await?, FIXTURE_DEPARTURES);
+    assert_eq!(request.trigger, Trigger::Adhoc);
+    let automatic = Prediction::query()
+        .filter(Prediction::trigger.eq(Trigger::Automatic))
+        .get()
+        .await?;
+    assert_eq!(automatic.len() as u64, FIXTURE_DEPARTURES);
+    assert!(
+        automatic
+            .iter()
+            .all(|prediction| prediction.source_request_id == request.id)
+    );
+    assert!(
+        automatic
+            .iter()
+            .all(|prediction| prediction.observed_at == laravel::now().timestamp())
+    );
 
     app.travel(40.seconds());
     collect_departures().await?;
 
     http.assert_sent_count(2);
-    assert_eq!(Prediction::query().count().await?, 2 * FIXTURE_DEPARTURES);
+    assert_eq!(Prediction::query().count().await?, 3 * FIXTURE_DEPARTURES);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_page_reusing_a_recent_query_records_nothing_new(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::initial_stop).await;
+    let http = client::fake().with("mobilibus.com/api/departures*", departures_920652());
+    app.travel_to(sao_paulo(&format!("{TUESDAY}T11:05:00")));
+
+    collect_departures().await?;
+    app.travel(20.seconds());
+    app.get("/").await.assert_ok();
+
+    http.assert_sent_count(1);
+    assert_eq!(Prediction::query().count().await?, FIXTURE_DEPARTURES);
 
     Ok(())
 }

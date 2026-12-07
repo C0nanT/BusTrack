@@ -1,6 +1,9 @@
+mod common;
+
 use app::console::collect_departures;
 use app::models::{Passage, PassageOrigin, PassageStatus, Stop};
 use app::seeders;
+use common::sao_paulo;
 use laravel::db::Json;
 use laravel::http::client;
 use laravel::model::create;
@@ -13,10 +16,6 @@ const TRIP: &str = "3172899S700449P104500";
 const OTHER_TRIP: &str = "121334S700449P110700";
 const LIVE_TRIP: &str = "3172899S700449P103500";
 const STOP_SEQUENCE: i32 = 22;
-
-fn sao_paulo(datetime: &str) -> ZonedDateTime {
-    format!("{datetime}-03:00[America/Sao_Paulo]").parse().unwrap()
-}
 
 fn board(departures: Vec<Value>) -> Value {
     json!({
@@ -204,6 +203,31 @@ async fn detecting_again_does_not_duplicate_passages(app: Application) -> larave
             .await?,
         1
     );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_passage_the_gps_already_settled_is_left_alone(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::initial_stop).await;
+    let stop = Stop::query().first().await?.unwrap();
+    let settled_at = sao_paulo("2026-12-08T11:03:00").timestamp();
+    create!(Passage::factory() {
+        stop: &stop,
+        trip_feed_id: TRIP,
+        operating_on: date(2026, 12, 8),
+        passed_at: Some(settled_at),
+        origin: PassageOrigin::Gps,
+        status: PassageStatus::Passed,
+    })
+    .await?;
+    let _http = source(vec![board(vec![live(TRIP, "11:04:50", false, "11:03:50", 23)])]);
+
+    collect_at(&app, sao_paulo("2026-12-08T11:04:00")).await?;
+
+    let passages = Passage::query().get().await?;
+    assert_eq!(passages.len(), 1);
+    assert_eq!(passages[0].passed_at, Some(settled_at));
 
     Ok(())
 }

@@ -1,11 +1,10 @@
+mod common;
+
 use app::models::{FailureReason, Outcome, SourceRequest, Stop, Trigger};
+use common::sao_paulo;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::ZonedDateTime;
-
-fn sao_paulo(day: &str, time: &str) -> ZonedDateTime {
-    format!("{day}T{time}-03:00[America/Sao_Paulo]").parse().unwrap()
-}
 
 async fn request_at(stop: &Stop, at: ZonedDateTime) -> SourceRequest {
     create!(SourceRequest::factory() { stop: stop, started_at: at })
@@ -16,9 +15,9 @@ async fn request_at(stop: &Stop, at: ZonedDateTime) -> SourceRequest {
 #[laravel::test]
 async fn requests_are_listed_from_newest_to_oldest(app: Application) {
     let stop = Stop::factory().create().await.unwrap();
-    let oldest = request_at(&stop, sao_paulo("2026-12-07", "11:00:00")).await;
-    let newest = request_at(&stop, sao_paulo("2026-12-07", "11:02:00")).await;
-    let middle = request_at(&stop, sao_paulo("2026-12-07", "11:01:00")).await;
+    let oldest = request_at(&stop, sao_paulo("2026-12-07T11:00:00")).await;
+    let newest = request_at(&stop, sao_paulo("2026-12-07T11:02:00")).await;
+    let middle = request_at(&stop, sao_paulo("2026-12-07T11:01:00")).await;
 
     app.get("/source-requests")
         .await
@@ -28,6 +27,24 @@ async fn requests_are_listed_from_newest_to_oldest(app: Application) {
         .equals("requests.data.0.id", newest.id)
         .equals("requests.data.1.id", middle.id)
         .equals("requests.data.2.id", oldest.id)
+        .etc();
+}
+
+#[laravel::test]
+async fn a_lookup_made_while_registering_a_stop_is_listed_without_a_stop(app: Application) {
+    create!(SourceRequest::factory() {
+        stop_id: None::<i64>,
+        endpoint: "https://mobilibus.com/api/stops",
+        trips_count: None::<i32>,
+    })
+    .await
+    .unwrap();
+
+    app.get("/source-requests")
+        .await
+        .assert_inertia()
+        .has_count("requests.data", 1)
+        .equals("requests.data.0.stopName", serde_json::Value::Null)
         .etc();
 }
 
@@ -67,7 +84,7 @@ async fn each_request_shows_its_outcome_reason_duration_and_trigger(app: Applica
 async fn requests_are_paginated(app: Application) {
     let stop = Stop::factory().create().await.unwrap();
     for minute in 0..30 {
-        request_at(&stop, sao_paulo("2026-12-07", &format!("11:{minute:02}:00"))).await;
+        request_at(&stop, sao_paulo(&format!("2026-12-07T11:{minute:02}:00"))).await;
     }
 
     app.get("/source-requests")
@@ -81,10 +98,10 @@ async fn requests_are_paginated(app: Application) {
 #[laravel::test]
 async fn requests_can_be_filtered_by_day_in_sao_paulo_time(app: Application) {
     let stop = Stop::factory().create().await.unwrap();
-    request_at(&stop, sao_paulo("2026-12-06", "23:30:00")).await;
-    request_at(&stop, sao_paulo("2026-12-07", "00:30:00")).await;
-    request_at(&stop, sao_paulo("2026-12-07", "23:30:00")).await;
-    request_at(&stop, sao_paulo("2026-12-08", "00:30:00")).await;
+    request_at(&stop, sao_paulo("2026-12-06T23:30:00")).await;
+    request_at(&stop, sao_paulo("2026-12-07T00:30:00")).await;
+    request_at(&stop, sao_paulo("2026-12-07T23:30:00")).await;
+    request_at(&stop, sao_paulo("2026-12-08T00:30:00")).await;
 
     app.get("/source-requests?day=2026-12-07")
         .await
@@ -97,9 +114,9 @@ async fn requests_can_be_filtered_by_day_in_sao_paulo_time(app: Application) {
 async fn requests_can_be_filtered_by_stop(app: Application) {
     let stop = Stop::factory().create().await.unwrap();
     let other = Stop::factory().create().await.unwrap();
-    request_at(&stop, sao_paulo("2026-12-07", "11:00:00")).await;
-    request_at(&other, sao_paulo("2026-12-07", "11:01:00")).await;
-    request_at(&other, sao_paulo("2026-12-07", "11:02:00")).await;
+    request_at(&stop, sao_paulo("2026-12-07T11:00:00")).await;
+    request_at(&other, sao_paulo("2026-12-07T11:01:00")).await;
+    request_at(&other, sao_paulo("2026-12-07T11:02:00")).await;
 
     app.get(format!("/source-requests?stop={}", other.id))
         .await
@@ -112,7 +129,7 @@ async fn requests_can_be_filtered_by_stop(app: Application) {
 #[laravel::test]
 async fn requests_can_be_limited_to_failures(app: Application) {
     let stop = Stop::factory().create().await.unwrap();
-    request_at(&stop, sao_paulo("2026-12-07", "11:00:00")).await;
+    request_at(&stop, sao_paulo("2026-12-07T11:00:00")).await;
     create!(SourceRequest::factory() {
         stop: &stop,
         outcome: Outcome::Failure,

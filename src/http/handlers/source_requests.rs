@@ -1,10 +1,12 @@
+use std::collections::{HashMap, HashSet};
+
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::time::{Dates, Timestamp, ToSpan};
 use serde::Serialize;
 
-use crate::models::{FailureReason, Outcome, SourceRequest, Stop, Trigger};
+use crate::models::{FailureReason, Outcome, Prediction, SourceRequest, Stop, Trigger};
 use crate::services::mobilibus::TIMEZONE;
 
 const PER_PAGE: u64 = 25;
@@ -25,7 +27,8 @@ pub struct Filters {
 struct SourceRequestRow {
     id: i64,
     started_at: Timestamp,
-    stop_name: String,
+    /// Empty for lookups made while registering a stop.
+    stop_name: Option<String>,
     endpoint: String,
     outcome: Outcome,
     failure_reason: Option<FailureReason>,
@@ -50,8 +53,8 @@ struct MissedCollection {
     stop_name: String,
 }
 
-/// Window days that already ended with no query inside the window.
-/// An adhoc query counts: the task reuses a recent one instead of writing its own row.
+/// Window days that already ended without the task running: no automatic query and no automatic
+/// predictions (the task records those when it reuses a query the page made moments before).
 async fn missed_collections(filters: &Filters) -> laravel::Result<Vec<MissedCollection>> {
     let now = laravel::now();
     let today = now.in_tz(TIMEZONE)?.date();
@@ -73,37 +76,50 @@ async fn missed_collections(filters: &Filters) -> laravel::Result<Vec<MissedColl
         .get()
         .await?;
     let requests = SourceRequest::query()
+        .filter(SourceRequest::trigger.eq(Trigger::Automatic))
         .filter(SourceRequest::started_at.ge(from))
         .filter(SourceRequest::started_at.lt(until))
         .get()
         .await?;
+    let predictions = Prediction::query()
+        .filter(Prediction::trigger.eq(Trigger::Automatic))
+        .filter(Prediction::observed_at.ge(from))
+        .filter(Prediction::observed_at.lt(until))
+        .get()
+        .await?;
+
+    let stops_by_id: HashMap<i64, &Stop> = stops.iter().map(|stop| (stop.id, stop)).collect();
+    let collected: HashSet<(Date, i64)> = requests
+        .iter()
+        .filter_map(|request| Some((request.stop_id?, request.started_at)))
+        .chain(
+            predictions
+                .iter()
+                .map(|prediction| (prediction.stop_id, prediction.observed_at)),
+        )
+        .filter_map(|(stop_id, at)| {
+            let local = at.in_tz(TIMEZONE).ok()?;
+            stops_by_id
+                .get(&stop_id)
+                .is_some_and(|stop| stop.collects_at(&local))
+                .then(|| (local.date(), stop_id))
+        })
+        .collect();
 
     let mut missed = Vec::new();
     for day in days {
         for stop in &stops {
-            let weekday = day.weekday().to_monday_one_offset();
-            let window_end = day.to_datetime(stop.collection_ends_at).in_tz(TIMEZONE)?.timestamp();
-            if !stop.collection_weekdays.contains(&weekday)
-                || window_end > now.timestamp()
-                || window_end <= stop.created_at
-            {
+            let Some(window_end) = stop.window_end_on(day)? else {
+                continue;
+            };
+            if window_end > now.timestamp() || window_end <= stop.created_at || collected.contains(&(day, stop.id)) {
                 continue;
             }
-
-            let collected = requests.iter().any(|request| {
-                request.stop_id == stop.id
-                    && request
-                        .started_at
-                        .in_tz(TIMEZONE)
-                        .is_ok_and(|local| local.date() == day && stop.collects_at(&local))
+            missed.push(MissedCollection {
+                date: day,
+                stop_id: stop.id,
+                stop_name: stop.name.clone(),
             });
-            if !collected {
-                missed.push(MissedCollection {
-                    date: day,
-                    stop_id: stop.id,
-                    stop_name: stop.name.clone(),
-                });
-            }
         }
     }
     missed.sort_by(|a, b| b.date.cmp(&a.date).then(a.stop_id.cmp(&b.stop_id)));
@@ -138,7 +154,7 @@ pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
         .map(|request| SourceRequestRow {
             id: request.id,
             started_at: request.started_at,
-            stop_name: request.stop.name.clone(),
+            stop_name: request.stop.as_ref().map(|stop| stop.name.clone()),
             endpoint: request.endpoint,
             outcome: request.outcome,
             failure_reason: request.failure_reason,

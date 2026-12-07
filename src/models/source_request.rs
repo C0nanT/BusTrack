@@ -28,11 +28,11 @@ pub enum Trigger {
     Automatic,
 }
 
-/// One call to the data source.
+/// One call to the data source. Lookups made while registering a stop have no stop yet.
 #[model]
 pub struct SourceRequest {
     pub id: i64,
-    pub stop_id: i64,
+    pub stop_id: Option<i64>,
     pub endpoint: String,
     pub started_at: Timestamp,
     pub duration_ms: i64,
@@ -45,7 +45,7 @@ pub struct SourceRequest {
     pub updated_at: Timestamp,
 
     #[belongs_to]
-    pub stop: BelongsTo<Stop>,
+    pub stop: BelongsTo<Option<Stop>>,
 }
 
 impl SourceRequest {

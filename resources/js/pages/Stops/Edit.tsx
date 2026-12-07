@@ -1,18 +1,10 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 
 import CollectionFields from '../../components/CollectionFields';
+import type { StopForm } from '../../types';
 
 interface Props {
-    stop: {
-        id: number;
-        code: string;
-        name: string;
-        address: string;
-        destination: string;
-        collectionWeekdays: number[];
-        collectionStartsAt: string;
-        collectionEndsAt: string;
-    };
+    stop: StopForm;
 }
 
 export default function Edit({ stop }: Props) {

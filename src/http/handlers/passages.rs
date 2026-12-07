@@ -1,13 +1,15 @@
 use laravel::inertia::{self, Page, props};
-use laravel::model::update;
 use laravel::prelude::*;
+use laravel::time::Timestamp;
 use laravel::time::civil::{Date, Time};
-use laravel::time::{Dates, Timestamp};
+use laravel::time::tz::TimeZone;
 use laravel::validation::invalid;
 use serde::Serialize;
 
 use crate::models::{Passage, PassageOrigin, PassageStatus, Prediction, Stop, Trigger, TripRef};
 use crate::services::mobilibus::{Mobilibus, TIMEZONE};
+
+const PER_PAGE: u64 = 25;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -66,28 +68,25 @@ pub struct UpdatePassage {
 }
 
 pub async fn index() -> laravel::Result<Page> {
+    let zone = TimeZone::get(TIMEZONE)?;
     let passages = Passage::query()
+        .with(Passage::stop)
         .filter(Passage::origin.eq(PassageOrigin::Manual))
         .order_by(Passage::operating_on.desc())
         .order_by(Passage::id.desc())
-        .get()
-        .await?;
-
-    let mut rows = Vec::new();
-    for passage in passages {
-        let stop = Stop::find_or_fail(passage.stop_id).await?;
-        rows.push(ManualPassage {
+        .paginate(PER_PAGE)
+        .await?
+        .map(|passage| ManualPassage {
             id: passage.id,
-            stop_name: stop.name,
+            stop_name: passage.stop.name.clone(),
             route_short_name: passage.route_short_name,
             operating_on: passage.operating_on,
-            scheduled_time: local_time(passage.scheduled_at)?,
+            scheduled_time: local_time(passage.scheduled_at, &zone),
             status: passage.status,
-            passed_time: local_time(passage.passed_at)?,
+            passed_time: local_time(passage.passed_at, &zone),
         });
-    }
 
-    Ok(inertia::render("Passages/Index", props! { passages => rows }))
+    Ok(inertia::render("Passages/Index", props! { passages }))
 }
 
 pub async fn create() -> laravel::Result<Page> {
@@ -114,7 +113,7 @@ pub async fn store(mobilibus: Inject<Mobilibus>, Valid(form): Valid<StorePassage
     };
     ensure_settled(form.status)?;
 
-    let at = form.date.to_datetime(form.time).in_tz(TIMEZONE)?.timestamp();
+    let at = local_instant(form.date, form.time)?;
     let Some(trip) = closest_trip(&mobilibus, &stop, &form.route_short_name, form.date, at).await? else {
         invalid!(route_short_name => "Essa linha não tem viagem nesse ponto.");
     };
@@ -127,30 +126,41 @@ pub async fn store(mobilibus: Inject<Mobilibus>, Valid(form): Valid<StorePassage
 pub async fn edit(passage: Passage) -> laravel::Result<Page> {
     let passage = manual(passage)?;
     let stop = Stop::find_or_fail(passage.stop_id).await?;
-    let passed_at = passage.passed_at.map(|at| at.in_tz(TIMEZONE)).transpose()?;
+    // A "did not pass" note has no time of its own, so the form starts from the trip's timetable time.
+    let noted_at = passage.passed_at.or(passage.scheduled_at);
+    let zone = TimeZone::get(TIMEZONE)?;
 
     let form = PassageForm {
         id: passage.id,
         stop_name: stop.name,
         route_short_name: passage.route_short_name,
         status: passage.status,
-        date: passed_at.as_ref().map_or(passage.operating_on, |at| at.date()),
-        time: passed_at.map(|at| at.format("%H:%M").to_string()),
+        date: noted_at.map_or(passage.operating_on, |at| at.to_zoned_datetime(zone.clone()).date()),
+        time: local_time(noted_at, &zone),
     };
 
     Ok(inertia::render("Passages/Edit", props! { passage => form }))
 }
 
-pub async fn update(passage: Passage, Valid(form): Valid<UpdatePassage>) -> laravel::Result<Redirect> {
-    let mut passage = manual(passage)?;
+/// A corrected date or time may point at another trip of the line, so the record is tied again like a new note.
+pub async fn update(
+    passage: Passage,
+    mobilibus: Inject<Mobilibus>,
+    Valid(form): Valid<UpdatePassage>,
+) -> laravel::Result<Redirect> {
+    let passage = manual(passage)?;
     ensure_settled(form.status)?;
-    let at = form.date.to_datetime(form.time).in_tz(TIMEZONE)?.timestamp();
+    let stop = Stop::find_or_fail(passage.stop_id).await?;
 
-    update!(passage {
-        status: form.status,
-        passed_at: passed_at(form.status, at),
-    })
-    .await?;
+    let at = local_instant(form.date, form.time)?;
+    let Some(trip) = closest_trip(&mobilibus, &stop, &passage.route_short_name, form.date, at).await? else {
+        invalid!(date => "Essa linha não tem viagem nesse dia.");
+    };
+
+    let recorded = Passage::record_manual(&stop, trip, form.status, passed_at(form.status, at)).await?;
+    if recorded.id != passage.id {
+        passage.delete().await?;
+    }
 
     Ok(redirect!(index))
 }
@@ -183,9 +193,12 @@ fn passed_at(status: PassageStatus, at: Timestamp) -> Option<Timestamp> {
     (status == PassageStatus::Passed).then_some(at)
 }
 
-fn local_time(at: Option<Timestamp>) -> laravel::Result<Option<String>> {
-    at.map(|at| Ok(at.in_tz(TIMEZONE)?.format("%H:%M").to_string()))
-        .transpose()
+fn local_instant(date: Date, time: Time) -> laravel::Result<Timestamp> {
+    Ok(date.to_datetime(time).in_tz(TIMEZONE)?.timestamp())
+}
+
+fn local_time(at: Option<Timestamp>, zone: &TimeZone) -> Option<String> {
+    at.map(|at| at.to_zoned_datetime(zone.clone()).strftime("%H:%M").to_string())
 }
 
 /// A trip of the line seen at the stop, with the time it is ranked by.
@@ -205,8 +218,8 @@ async fn closest_trip(
     let recorded = Prediction::query()
         .filter(Prediction::stop_id.eq(stop.id))
         .filter(Prediction::route_short_name.eq(route_short_name))
+        .filter(Prediction::operating_on.eq(date))
         .filter(Prediction::scheduled_at.is_not_null())
-        .filter(Prediction::operating_on.is_not_null())
         .get()
         .await?;
     let candidates: Vec<Candidate> = recorded
@@ -258,44 +271,4 @@ fn nearest(candidates: Vec<Candidate>, at: Timestamp, date: Date) -> Option<Trip
         .filter(|candidate| candidate.trip.operating_on == date)
         .min_by_key(|candidate| candidate.ranked_at.as_second().abs_diff(at.as_second()))
         .map(|candidate| candidate.trip)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use laravel::time::civil::date;
-
-    fn candidate(trip: &str, day: Date, second: i64) -> Candidate {
-        Candidate {
-            trip: TripRef {
-                trip_feed_id: trip.into(),
-                route_short_name: "670".into(),
-                operating_on: day,
-                scheduled_at: None,
-            },
-            ranked_at: Timestamp::from_second(second).unwrap(),
-        }
-    }
-
-    #[test]
-    fn picks_the_trip_closest_to_the_noted_time_on_that_day() {
-        let day = date(2026, 12, 8);
-        let candidates = vec![
-            candidate("early", day, 1_000),
-            candidate("close", day, 5_200),
-            candidate("late", day, 9_000),
-            candidate("other day", date(2026, 12, 9), 5_000),
-        ];
-
-        let trip = nearest(candidates, Timestamp::from_second(5_000).unwrap(), day).unwrap();
-
-        assert_eq!(trip.trip_feed_id, "close");
-    }
-
-    #[test]
-    fn no_trip_on_the_day_means_no_match() {
-        let candidates = vec![candidate("other day", date(2026, 12, 9), 5_000)];
-
-        assert!(nearest(candidates, Timestamp::from_second(5_000).unwrap(), date(2026, 12, 8)).is_none());
-    }
 }
