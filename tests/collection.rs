@@ -1,20 +1,14 @@
+mod common;
+
 use app::console::collect_departures;
 use app::models::{FailureReason, Outcome, Prediction, SourceRequest, Stop, Trigger};
 use app::seeders;
+use common::{departures_920652, sao_paulo};
 use laravel::http::client;
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::time::ZonedDateTime;
 
 const FIXTURE_DEPARTURES: u64 = 24;
-
-fn departures_920652() -> serde_json::Value {
-    serde_json::from_str(include_str!("fixtures/departures_332_920652.json")).unwrap()
-}
-
-fn sao_paulo(datetime: &str) -> ZonedDateTime {
-    format!("{datetime}-03:00[America/Sao_Paulo]").parse().unwrap()
-}
 
 const TUESDAY: &str = "2026-12-08";
 
@@ -147,7 +141,9 @@ async fn opening_the_page_records_adhoc_predictions(app: Application) -> laravel
 }
 
 #[laravel::test]
-async fn the_task_records_a_query_reused_from_the_page_as_automatic_predictions(app: Application) -> laravel::Result<()> {
+async fn the_task_records_a_query_reused_from_the_page_as_automatic_predictions(
+    app: Application,
+) -> laravel::Result<()> {
     app.seed(seeders::initial_stop).await;
     let http = client::fake().with("mobilibus.com/api/departures*", departures_920652());
     app.travel_to(sao_paulo(&format!("{TUESDAY}T11:05:00")));
@@ -165,7 +161,11 @@ async fn the_task_records_a_query_reused_from_the_page_as_automatic_predictions(
         .get()
         .await?;
     assert_eq!(automatic.len() as u64, FIXTURE_DEPARTURES);
-    assert!(automatic.iter().all(|prediction| prediction.source_request_id == request.id));
+    assert!(
+        automatic
+            .iter()
+            .all(|prediction| prediction.source_request_id == request.id)
+    );
     assert!(
         automatic
             .iter()

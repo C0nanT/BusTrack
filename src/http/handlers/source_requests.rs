@@ -92,7 +92,11 @@ async fn missed_collections(filters: &Filters) -> laravel::Result<Vec<MissedColl
     let collected: HashSet<(Date, i64)> = requests
         .iter()
         .filter_map(|request| Some((request.stop_id?, request.started_at)))
-        .chain(predictions.iter().map(|prediction| (prediction.stop_id, prediction.observed_at)))
+        .chain(
+            predictions
+                .iter()
+                .map(|prediction| (prediction.stop_id, prediction.observed_at)),
+        )
         .filter_map(|(stop_id, at)| {
             let local = at.in_tz(TIMEZONE).ok()?;
             stops_by_id

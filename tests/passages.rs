@@ -1,6 +1,9 @@
+mod common;
+
 use app::console::collect_departures;
 use app::models::{Passage, PassageOrigin, PassageStatus, Stop};
 use app::seeders;
+use common::sao_paulo;
 use laravel::db::Json;
 use laravel::http::client;
 use laravel::model::create;
@@ -13,10 +16,6 @@ const TRIP: &str = "3172899S700449P104500";
 const OTHER_TRIP: &str = "121334S700449P110700";
 const LIVE_TRIP: &str = "3172899S700449P103500";
 const STOP_SEQUENCE: i32 = 22;
-
-fn sao_paulo(datetime: &str) -> ZonedDateTime {
-    format!("{datetime}-03:00[America/Sao_Paulo]").parse().unwrap()
-}
 
 fn board(departures: Vec<Value>) -> Value {
     json!({

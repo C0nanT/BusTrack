@@ -91,7 +91,12 @@ impl Mobilibus {
         }
 
         let (request, board) = self
-            .call(Some(stop), trigger, ENDPOINT, board_query(stop.project_id, stop.source_stop_id))
+            .call(
+                Some(stop),
+                trigger,
+                ENDPOINT,
+                board_query(stop.project_id, stop.source_stop_id),
+            )
             .await?;
         let Some(board) = board else {
             return Ok(Vec::new());
@@ -166,15 +171,8 @@ impl Mobilibus {
     ) -> laravel::Result<(SourceRequest, Option<T>)> {
         let started_at = laravel::now().timestamp();
         let clock = Instant::now();
-        let result: Result<T, client::Error> = async {
-            self.http
-                .get(endpoint)
-                .query(query)
-                .ensure_successful()
-                .await?
-                .json()
-        }
-        .await;
+        let result: Result<T, client::Error> =
+            async { self.http.get(endpoint).query(query).ensure_successful().await?.json() }.await;
         let duration_ms = clock.elapsed().as_millis() as i64;
 
         let (outcome, failure_reason, http_status, trips_count) = match &result {

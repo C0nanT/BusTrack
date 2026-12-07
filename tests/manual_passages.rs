@@ -1,17 +1,15 @@
+mod common;
+
 use app::models::{Passage, PassageOrigin, PassageStatus, Prediction, Stop};
+use common::sao_paulo;
 use laravel::http::client;
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::time::ZonedDateTime;
 use laravel::time::civil::date;
 
 const EARLY: &str = "3172899S700449P100700";
 const MIDDLE: &str = "3172899S700449P102700";
 const LATE: &str = "3172899S700449P105100";
-
-fn sao_paulo(datetime: &str) -> ZonedDateTime {
-    format!("{datetime}-03:00[America/Sao_Paulo]").parse().unwrap()
-}
 
 async fn scheduled(stop: &Stop, trip: &str, route: &str, at: &str) -> laravel::Result<()> {
     let at = sao_paulo(&format!("2026-12-08T{at}")).timestamp();

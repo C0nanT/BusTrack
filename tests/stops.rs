@@ -1,11 +1,10 @@
+mod common;
+
 use app::models::{FailureReason, Outcome, SourceRequest, Stop, Trigger};
+use common::fixture;
 use laravel::http::client;
 use laravel::model::create;
 use laravel::testing::prelude::*;
-
-fn fixture(json: &str) -> serde_json::Value {
-    serde_json::from_str(json).unwrap()
-}
 
 fn mobilibus() -> client::HttpFake {
     client::fake()
@@ -224,7 +223,11 @@ async fn every_call_made_by_the_lookup_is_recorded(app: Application) -> laravel:
     assert!(requests.iter().all(|request| request.stop_id.is_none()
         && request.trigger == Trigger::Adhoc
         && request.outcome == Outcome::Success));
-    assert!(requests[..15].iter().all(|request| request.endpoint.contains("/api/stops")));
+    assert!(
+        requests[..15]
+            .iter()
+            .all(|request| request.endpoint.contains("/api/stops"))
+    );
     assert!(requests[15].endpoint.contains("/api/departures"));
     assert_eq!(requests[15].trips_count, Some(24));
 

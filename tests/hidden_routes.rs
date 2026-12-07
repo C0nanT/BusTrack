@@ -1,15 +1,14 @@
+mod common;
+
 use app::models::{HiddenRoute, Stop};
+use common::{departures_920652, sao_paulo};
 use laravel::http::client;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::ZonedDateTime;
 
-fn departures_920652() -> serde_json::Value {
-    serde_json::from_str(include_str!("fixtures/departures_332_920652.json")).unwrap()
-}
-
-fn sao_paulo(time: &str) -> ZonedDateTime {
-    format!("2026-12-07T{time}-03:00[America/Sao_Paulo]").parse().unwrap()
+fn monday(time: &str) -> ZonedDateTime {
+    sao_paulo(&format!("2026-12-07T{time}"))
 }
 
 #[laravel::test]
@@ -17,7 +16,7 @@ async fn hiding_a_line_removes_it_from_that_stop_only(app: Application) -> larav
     let stop = create!(Stop::factory() { destination: "TICEN" }).await?;
     create!(Stop::factory() { destination: "TICEN" }).await?;
     let _http = client::fake().with("mobilibus.com/api/departures*", departures_920652());
-    app.travel_to(sao_paulo("09:35:06"));
+    app.travel_to(monday("09:35:06"));
 
     app.post(format!("/stops/{}/hidden-routes", stop.id))
         .from("/")
@@ -51,7 +50,7 @@ async fn showing_a_hidden_line_brings_it_back(app: Application) -> laravel::Resu
     })
     .await?;
     let _http = client::fake().with("mobilibus.com/api/departures*", departures_920652());
-    app.travel_to(sao_paulo("09:35:06"));
+    app.travel_to(monday("09:35:06"));
 
     app.delete(format!("/stops/{}/hidden-routes/{}", stop.id, hidden.id))
         .await
