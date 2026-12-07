@@ -1,8 +1,4 @@
-<<<<<<< HEAD
-import { Head, Link, usePoll } from '@inertiajs/react';
-=======
-import { Head, router, usePoll } from '@inertiajs/react';
->>>>>>> feature/bus-arrivals
+import { Head, Link, router, usePoll } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 interface Arrival {
