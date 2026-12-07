@@ -81,7 +81,7 @@ async fn a_later_note_is_tied_to_the_closest_scheduled_trip_of_the_line(app: App
             "status": "passed",
         }))
         .await
-        .assert_ok();
+        .assert_redirect();
 
     assert!(passage_of(&stop, EARLY, PassageOrigin::Manual).await?.is_none());
     assert!(passage_of(&stop, MIDDLE, PassageOrigin::Manual).await?.is_none());
@@ -106,7 +106,7 @@ async fn a_note_that_the_bus_did_not_pass_has_no_time(app: Application) -> larav
             "status": "not_passed",
         }))
         .await
-        .assert_ok();
+        .assert_redirect();
 
     let passage = passage_of(&stop, MIDDLE, PassageOrigin::Manual).await?.unwrap();
     assert_eq!(passage.status, PassageStatus::NotPassed);
@@ -133,7 +133,7 @@ async fn without_recorded_predictions_the_trip_comes_from_the_source(app: Applic
             "status": "passed",
         }))
         .await
-        .assert_ok();
+        .assert_redirect();
 
     http.assert_sent_count(1);
     let passage = passage_of(&stop, "121334S700449P110700", PassageOrigin::Manual)
@@ -162,7 +162,7 @@ async fn a_manual_record_takes_the_place_of_a_no_data_one(app: Application) -> l
     app.post(format!("/stops/{}/passages", stop.id))
         .form([("trip_feed_id", MIDDLE)])
         .await
-        .assert_ok();
+        .assert_redirect();
 
     assert!(passage_of(&stop, MIDDLE, PassageOrigin::Gps).await?.is_none());
     let passage = passage_of(&stop, MIDDLE, PassageOrigin::Manual).await?.unwrap();
@@ -187,7 +187,7 @@ async fn a_manual_record_sits_beside_a_gps_passage(app: Application) -> laravel:
     app.post(format!("/stops/{}/passages", stop.id))
         .form([("trip_feed_id", MIDDLE)])
         .await
-        .assert_ok();
+        .assert_redirect();
 
     let gps = passage_of(&stop, MIDDLE, PassageOrigin::Gps).await?.unwrap();
     assert_eq!(gps.status, PassageStatus::Passed);
@@ -230,7 +230,7 @@ async fn a_manual_record_can_be_edited(app: Application) -> laravel::Result<()> 
     app.put(format!("/passages/{}", passage.id))
         .json(json!({ "date": "2026-12-08", "time": "10:40", "status": "passed" }))
         .await
-        .assert_ok();
+        .assert_redirect();
 
     let passage = Passage::find_or_fail(passage.id).await?;
     assert_eq!(passage.passed_at, Some(sao_paulo("2026-12-08T10:40:00").timestamp()));
@@ -238,7 +238,7 @@ async fn a_manual_record_can_be_edited(app: Application) -> laravel::Result<()> 
     app.put(format!("/passages/{}", passage.id))
         .json(json!({ "date": "2026-12-08", "time": "10:40", "status": "not_passed" }))
         .await
-        .assert_ok();
+        .assert_redirect();
 
     let passage = Passage::find_or_fail(passage.id).await?;
     assert_eq!(passage.status, PassageStatus::NotPassed);
@@ -252,7 +252,7 @@ async fn a_manual_record_can_be_deleted(app: Application) -> laravel::Result<()>
     let stop = Stop::factory().create().await?;
     let passage = create!(Passage::factory() { stop: &stop, origin: PassageOrigin::Manual }).await?;
 
-    app.delete(format!("/passages/{}", passage.id)).await.assert_ok();
+    app.delete(format!("/passages/{}", passage.id)).await.assert_redirect();
 
     assert_eq!(Passage::query().count().await?, 0);
 
