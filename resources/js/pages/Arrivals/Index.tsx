@@ -46,9 +46,10 @@ export default function Index({ stops, fetchedAt }: Props) {
                     <StopBoard key={stop.id} stop={stop} />
                 ))}
 
-                <Link href="/source-requests" className="text-sm text-zinc-500 underline">
-                    Consultas à fonte
-                </Link>
+                <nav className="flex gap-4 text-sm text-zinc-500 underline">
+                    <Link href="/passages">Passagens manuais</Link>
+                    <Link href="/source-requests">Consultas à fonte</Link>
+                </nav>
             </main>
         </>
     );
@@ -62,6 +63,9 @@ function StopBoard({ stop }: { stop: StopArrivals }) {
 
     const show = (hiddenRouteId: number) =>
         router.delete(`/stops/${stop.id}/hidden-routes/${hiddenRouteId}`, { preserveScroll: true });
+
+    const passed = (tripFeedId: string) =>
+        router.post(`/stops/${stop.id}/passages`, { trip_feed_id: tripFeedId }, { preserveScroll: true });
 
     return (
         <section className="flex flex-col gap-3">
@@ -83,11 +87,20 @@ function StopBoard({ stop }: { stop: StopArrivals }) {
             ) : (
                 <ol className="flex flex-col gap-2">
                     <li>
-                        <ArrivalCard arrival={next} highlighted onHide={() => hide(next.routeShortName)} />
+                        <ArrivalCard
+                            arrival={next}
+                            highlighted
+                            onHide={() => hide(next.routeShortName)}
+                            onPassed={() => passed(next.tripFeedId)}
+                        />
                     </li>
                     {later.map((arrival) => (
                         <li key={arrival.tripFeedId}>
-                            <ArrivalCard arrival={arrival} onHide={() => hide(arrival.routeShortName)} />
+                            <ArrivalCard
+                                arrival={arrival}
+                                onHide={() => hide(arrival.routeShortName)}
+                                onPassed={() => passed(arrival.tripFeedId)}
+                            />
                         </li>
                     ))}
                 </ol>
@@ -122,10 +135,12 @@ function ArrivalCard({
     arrival,
     highlighted = false,
     onHide,
+    onPassed,
 }: {
     arrival: Arrival;
     highlighted?: boolean;
     onHide: () => void;
+    onPassed: () => void;
 }) {
     return (
         <article
@@ -148,6 +163,13 @@ function ArrivalCard({
                     className={`text-xs underline ${highlighted ? 'text-emerald-50' : 'text-zinc-500'}`}
                 >
                     Esconder linha
+                </button>
+                <button
+                    type="button"
+                    onClick={onPassed}
+                    className={`text-xs underline ${highlighted ? 'text-emerald-50' : 'text-zinc-500'}`}
+                >
+                    Passou agora
                 </button>
             </div>
         </article>

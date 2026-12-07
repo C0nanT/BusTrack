@@ -196,3 +196,4 @@ async fn lines_of(mobilibus: &Mobilibus, found: &FoundStop) -> laravel::Result<V
 }
 
 pub mod hidden_routes;
+pub mod passages;
