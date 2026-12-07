@@ -1,0 +1,124 @@
+{
+    "stopName": "Avenida Governador Ivo Silveira ",
+    "time": 1796644895636,
+    "tzOffset": -3,
+    "trips": [
+        {
+            "tripId": 2387165,
+            "headsign": "Monte Cristo",
+            "directionId": 1,
+            "routeId": 38502,
+            "shortName": "670",
+            "longName": "Monte Cristo",
+            "color": "#27ae60",
+            "ac": false,
+            "stopSequence": 4,
+            "departures": [
+                {
+                    "tripFeedId": "2387165S700449P090000",
+                    "time": "09:15:14",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "2387165S700449P092500",
+                    "time": "09:38:11",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "2387165S700449P095000",
+                    "time": "10:02:23",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "2387165S700449P101500",
+                    "time": "10:27:23",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "2387165S700449P104000",
+                    "time": "10:52:39",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "2387165S700449P110000",
+                    "time": "11:12:39",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                }
+            ]
+        },
+        {
+            "tripId": 613779,
+            "headsign": "Monte Cristo via Esc. Edith Gama Ramos",
+            "directionId": 1,
+            "routeId": 237293,
+            "shortName": "672",
+            "longName": "Monte Cristo via Esc. Edith Gama Ramos",
+            "color": "#27ae60",
+            "ac": false,
+            "stopSequence": 4,
+            "departures": [
+                {
+                    "tripFeedId": "613779S700449P114500",
+                    "time": "12:00:30",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "613779S700449P124500",
+                    "time": "12:56:19",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "613779S700449P172600",
+                    "time": "17:35:31",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "613779S700449P070500",
+                    "time": "07:17:45",
+                    "nextDay": true,
+                    "wa": true,
+                    "extra": false
+                }
+            ]
+        },
+        {
+            "tripId": 121311,
+            "headsign": "Monte Cristo",
+            "directionId": 1,
+            "routeId": 38502,
+            "shortName": "670",
+            "longName": "Monte Cristo",
+            "color": "#27ae60",
+            "ac": false,
+            "stopSequence": 4,
+            "departures": [
+                {
+                    "tripFeedId": "121311S700449P001500",
+                    "time": "00:23:39",
+                    "nextDay": true,
+                    "wa": true,
+                    "extra": false
+                }
+            ]
+        }
+    ],
+    "alerts": []
+}
