@@ -1,4 +1,4 @@
-use app::models::{FailureReason, Outcome, SourceRequest, Stop, Trigger};
+use app::models::{FailureReason, Outcome, Prediction, SourceRequest, Stop, Trigger};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::ZonedDateTime;
@@ -110,9 +110,30 @@ async fn requests_outside_the_window_do_not_count_as_collection(app: Application
 }
 
 #[laravel::test]
-async fn an_adhoc_query_inside_the_window_counts_because_it_can_stand_in_for_the_task(app: Application) {
+async fn an_adhoc_query_inside_the_window_does_not_count_as_collection(app: Application) {
     let stop = stop().await;
     request(&stop, sao_paulo("2026-12-08", "11:20:00"), Trigger::Adhoc).await;
+    app.travel_to(sao_paulo("2026-12-09", "13:00:00"));
+
+    app.get("/source-requests?day=2026-12-08")
+        .await
+        .assert_inertia()
+        .has_count("missedCollections", 1)
+        .etc();
+}
+
+#[laravel::test]
+async fn automatic_predictions_from_a_reused_query_count_as_collection(app: Application) {
+    let stop = stop().await;
+    let adhoc = request(&stop, sao_paulo("2026-12-08", "11:20:00"), Trigger::Adhoc).await;
+    create!(Prediction::factory() {
+        stop: &stop,
+        source_request: &adhoc,
+        observed_at: sao_paulo("2026-12-08", "11:20:20"),
+        trigger: Trigger::Automatic,
+    })
+    .await
+    .unwrap();
     app.travel_to(sao_paulo("2026-12-09", "13:00:00"));
 
     app.get("/source-requests?day=2026-12-08")

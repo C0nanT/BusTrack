@@ -54,6 +54,14 @@ pub struct Mobilibus {
     http: Client,
 }
 
+/// A successful query kept for 30 seconds so others can reuse it instead of calling the source.
+#[derive(Serialize, Deserialize)]
+struct RecentQuery {
+    request_id: i64,
+    trigger: Trigger,
+    departures: Vec<Departure>,
+}
+
 impl Mobilibus {
     pub fn new() -> Self {
         Self {
@@ -67,8 +75,18 @@ impl Mobilibus {
     /// When the source fails the failure is recorded and the list comes back empty.
     pub async fn departures(&self, stop: &Stop, trigger: Trigger) -> laravel::Result<Vec<Departure>> {
         let key = format!("departures:{}", stop.id);
-        if let Some(departures) = cache::get::<Vec<Departure>>(&key).await? {
-            return Ok(departures);
+        if let Some(recent) = cache::get::<RecentQuery>(&key).await? {
+            // The automatic history must not depend on whether the page happened to be open.
+            if trigger == Trigger::Automatic && recent.trigger != Trigger::Automatic {
+                let observation = Observation {
+                    stop_id: stop.id,
+                    source_request_id: recent.request_id,
+                    observed_at: laravel::now().timestamp(),
+                    trigger,
+                };
+                record_predictions(&observation, &recent.departures).await?;
+            }
+            return Ok(recent.departures);
         }
 
         let started_at = laravel::now().timestamp();
@@ -103,9 +121,20 @@ impl Mobilibus {
 
         match result {
             Ok(departures) => {
-                record_predictions(&request, &departures).await?;
-                cache::put(&key, &departures, 30.seconds()).await?;
-                Ok(departures)
+                let observation = Observation {
+                    stop_id: request.stop_id,
+                    source_request_id: request.id,
+                    observed_at: request.started_at,
+                    trigger,
+                };
+                record_predictions(&observation, &departures).await?;
+                let recent = RecentQuery {
+                    request_id: request.id,
+                    trigger,
+                    departures,
+                };
+                cache::put(&key, &recent, 30.seconds()).await?;
+                Ok(recent.departures)
             }
             Err(_) => Ok(Vec::new()),
         }
@@ -161,15 +190,23 @@ impl Mobilibus {
     }
 }
 
-async fn record_predictions(request: &SourceRequest, departures: &[Departure]) -> laravel::Result<()> {
+/// Where a set of predictions came from.
+struct Observation {
+    stop_id: i64,
+    source_request_id: i64,
+    observed_at: Timestamp,
+    trigger: Trigger,
+}
+
+async fn record_predictions(observation: &Observation, departures: &[Departure]) -> laravel::Result<()> {
     if departures.is_empty() {
         return Ok(());
     }
 
     let rows = departures.iter().map(|departure| {
         row!(Prediction {
-            stop_id: request.stop_id,
-            source_request_id: request.id,
+            stop_id: observation.stop_id,
+            source_request_id: observation.source_request_id,
             trip_feed_id: departure.trip_feed_id.clone(),
             route_short_name: departure.route_short_name.clone(),
             scheduled_at: (!departure.live).then_some(departure.expected_at),
@@ -180,8 +217,8 @@ async fn record_predictions(request: &SourceRequest, departures: &[Departure]) -
             stop_sequence: Some(departure.stop_sequence),
             vehicle_stop_sequence: departure.vehicle_stop_sequence,
             operating_on: Some(departure.operating_on),
-            observed_at: request.started_at,
-            trigger: request.trigger,
+            observed_at: observation.observed_at,
+            trigger: observation.trigger,
         })
     });
     Prediction::insert(rows).await?;
