@@ -3,7 +3,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::Serialize;
 
-use crate::models::Stop;
+use crate::models::{HiddenRoute, Stop};
 use crate::services::mobilibus::{Departure, Mobilibus};
 
 const MINIMUM_ARRIVALS: usize = 3;
@@ -16,6 +16,14 @@ struct StopArrivals {
     name: String,
     destination: String,
     arrivals: Vec<Arrival>,
+    hidden_routes: Vec<HiddenLine>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct HiddenLine {
+    id: i64,
+    route_short_name: String,
 }
 
 #[derive(Serialize)]
@@ -35,8 +43,20 @@ pub async fn index(mobilibus: Inject<Mobilibus>) -> laravel::Result<Page> {
 
     for stop in Stop::query().order_by(Stop::id.asc()).get().await? {
         let departures = mobilibus.departures(&stop).await?;
+        let hidden = HiddenRoute::query()
+            .filter(HiddenRoute::stop_id.eq(stop.id))
+            .order_by(HiddenRoute::route_short_name.asc())
+            .get()
+            .await?;
         stops.push(StopArrivals {
-            arrivals: upcoming(&stop, departures, now),
+            arrivals: upcoming(&stop, departures, &hidden, now),
+            hidden_routes: hidden
+                .into_iter()
+                .map(|route| HiddenLine {
+                    id: route.id,
+                    route_short_name: route.route_short_name,
+                })
+                .collect(),
             id: stop.id,
             code: stop.code,
             name: stop.name,
@@ -48,10 +68,16 @@ pub async fn index(mobilibus: Inject<Mobilibus>) -> laravel::Result<Page> {
 }
 
 /// The next hour of arrivals heading to the stop's destination, but never fewer than three.
-fn upcoming(stop: &Stop, departures: Vec<Departure>, now: Timestamp) -> Vec<Arrival> {
+fn upcoming(stop: &Stop, departures: Vec<Departure>, hidden: &[HiddenRoute], now: Timestamp) -> Vec<Arrival> {
     let mut departures: Vec<Departure> = departures
         .into_iter()
-        .filter(|departure| stop.heads_to(&departure.headsign) && departure.expected_at >= now)
+        .filter(|departure| {
+            stop.heads_to(&departure.headsign)
+                && departure.expected_at >= now
+                && !hidden
+                    .iter()
+                    .any(|route| route.route_short_name == departure.route_short_name)
+        })
         .collect();
     departures.sort_by_key(|departure| departure.expected_at);
 
