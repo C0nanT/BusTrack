@@ -27,7 +27,8 @@ pub struct Filters {
 struct SourceRequestRow {
     id: i64,
     started_at: Timestamp,
-    stop_name: String,
+    /// Empty for lookups made while registering a stop.
+    stop_name: Option<String>,
     endpoint: String,
     outcome: Outcome,
     failure_reason: Option<FailureReason>,
@@ -90,7 +91,7 @@ async fn missed_collections(filters: &Filters) -> laravel::Result<Vec<MissedColl
     let stops_by_id: HashMap<i64, &Stop> = stops.iter().map(|stop| (stop.id, stop)).collect();
     let collected: HashSet<(Date, i64)> = requests
         .iter()
-        .filter_map(|request| Some((request.stop_id, request.started_at)))
+        .filter_map(|request| Some((request.stop_id?, request.started_at)))
         .chain(predictions.iter().map(|prediction| (prediction.stop_id, prediction.observed_at)))
         .filter_map(|(stop_id, at)| {
             let local = at.in_tz(TIMEZONE).ok()?;
@@ -152,7 +153,7 @@ pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
         .map(|request| SourceRequestRow {
             id: request.id,
             started_at: request.started_at,
-            stop_name: request.stop.name.clone(),
+            stop_name: request.stop.as_ref().map(|stop| stop.name.clone()),
             endpoint: request.endpoint,
             outcome: request.outcome,
             failure_reason: request.failure_reason,

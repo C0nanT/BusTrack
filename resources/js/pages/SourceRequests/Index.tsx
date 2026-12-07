@@ -3,7 +3,7 @@ import { Head, Link, router } from '@inertiajs/react';
 interface Row {
     id: number;
     startedAt: string;
-    stopName: string;
+    stopName: string | null;
     endpoint: string;
     outcome: 'success' | 'failure';
     failureReason: 'timeout' | 'http' | 'unexpected_format' | 'connection' | null;
@@ -174,7 +174,7 @@ function RequestCard({ request }: { request: Row }) {
                     {failed ? 'falha' : 'sucesso'}
                 </p>
             </div>
-            <p>{request.stopName}</p>
+            <p>{request.stopName ?? 'Busca de ponto (cadastro)'}</p>
             <p className="truncate text-zinc-500">{request.endpoint}</p>
             {failed && request.failureReason && (
                 <p className="text-amber-900">

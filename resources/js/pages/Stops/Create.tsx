@@ -19,11 +19,12 @@ interface FoundStop {
 interface Props {
     code: string;
     notFound: boolean;
+    sourceUnavailable: boolean;
     stop?: FoundStop;
     lines?: Line[];
 }
 
-export default function Create({ code, notFound, stop, lines = [] }: Props) {
+export default function Create({ code, notFound, sourceUnavailable, stop, lines = [] }: Props) {
     const [typed, setTyped] = useState(code);
 
     return (
@@ -51,6 +52,11 @@ export default function Create({ code, notFound, stop, lines = [] }: Props) {
                     </button>
                 </form>
                 {notFound && <p className="text-sm text-red-600">Ponto não encontrado. Confira o código.</p>}
+                {sourceUnavailable && (
+                    <p role="alert" className="rounded-lg bg-amber-100 p-3 text-sm text-amber-900">
+                        A Mobilibus não respondeu. Tente de novo em instantes.
+                    </p>
+                )}
 
                 {stop !== undefined && <NewStop key={stop.stopId} stop={stop} lines={lines} />}
 

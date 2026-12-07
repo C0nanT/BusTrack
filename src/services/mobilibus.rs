@@ -4,6 +4,7 @@ use laravel::model::{create, row};
 use laravel::prelude::*;
 use laravel::time::civil::{Date, Time};
 use laravel::time::{Timestamp, ZonedDateTime};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::time::Instant;
 
@@ -89,26 +90,106 @@ impl Mobilibus {
             return Ok(recent.departures);
         }
 
+        let (request, board) = self
+            .call(Some(stop), trigger, ENDPOINT, board_query(stop.project_id, stop.source_stop_id))
+            .await?;
+        let Some(board) = board else {
+            return Ok(Vec::new());
+        };
+        let departures = departures_from(board)?;
+
+        let observation = Observation {
+            stop_id: stop.id,
+            source_request_id: request.id,
+            observed_at: request.started_at,
+            trigger,
+        };
+        record_predictions(&observation, &departures).await?;
+        let recent = RecentQuery {
+            request_id: request.id,
+            trigger,
+            departures,
+        };
+        cache::put(&key, &recent, 30.seconds()).await?;
+
+        Ok(recent.departures)
+    }
+
+    /// Departures of a stop that is not registered yet; `None` when the source failed.
+    pub async fn preview_departures(
+        &self,
+        project_id: i32,
+        source_stop_id: i64,
+    ) -> laravel::Result<Option<Vec<Departure>>> {
+        let (_, board) = self
+            .call(None, Trigger::Adhoc, ENDPOINT, board_query(project_id, source_stop_id))
+            .await?;
+
+        board.map(departures_from).transpose()
+    }
+
+    /// The API has no lookup by code, so scan the map tiles around the city until the stop shows up.
+    pub async fn find_stop(&self, project_id: i32, code: &str) -> laravel::Result<Lookup> {
+        for column in TILE_COLUMNS {
+            for row in TILE_ROWS {
+                let query = [
+                    ("project_id", project_id.to_string()),
+                    ("tile", format!("{column},{row},{MAP_ZOOM}")),
+                ];
+                let (_, stops) = self
+                    .call::<Vec<FoundStop>>(None, Trigger::Adhoc, STOPS_ENDPOINT, query)
+                    .await?;
+                let Some(stops) = stops else {
+                    return Ok(Lookup::Unavailable);
+                };
+
+                if let Some(stop) = stops.into_iter().find(|stop| stop.code.as_deref() == Some(code)) {
+                    return Ok(Lookup::Found(FoundStop {
+                        name: stop.name.trim().to_owned(),
+                        address: stop.address.trim().to_owned(),
+                        ..stop
+                    }));
+                }
+            }
+        }
+
+        Ok(Lookup::NotFound)
+    }
+
+    /// Calls the source and records the call in the request log. A failed call comes back as `None`.
+    async fn call<T: Answer>(
+        &self,
+        stop: Option<&Stop>,
+        trigger: Trigger,
+        endpoint: &str,
+        query: [(&str, String); 2],
+    ) -> laravel::Result<(SourceRequest, Option<T>)> {
         let started_at = laravel::now().timestamp();
         let clock = Instant::now();
-        let result = match self.fetch(stop).await {
-            Ok(board) => Ok(departures_from(board)?),
-            Err(error) => Err(error),
-        };
+        let result: Result<T, client::Error> = async {
+            self.http
+                .get(endpoint)
+                .query(query)
+                .ensure_successful()
+                .await?
+                .json()
+        }
+        .await;
         let duration_ms = clock.elapsed().as_millis() as i64;
 
         let (outcome, failure_reason, http_status, trips_count) = match &result {
-            Ok(departures) => (Outcome::Success, None, None, Some(departures.len() as i32)),
+            Ok(answer) => (Outcome::Success, None, None, answer.trips_count()),
             Err(error) => {
                 let (reason, status) = classify(error);
-                tracing::warn!(stop_id = stop.id, %error, "mobilibus request failed");
+                let stop_id = stop.map(|stop| stop.id);
+                tracing::warn!(?stop_id, endpoint, %error, "mobilibus request failed");
                 (Outcome::Failure, Some(reason), status, None)
             }
         };
 
         let request = create!(SourceRequest {
-            stop: stop,
-            endpoint: ENDPOINT,
+            stop_id: stop.map(|stop| stop.id),
+            endpoint,
             started_at,
             duration_ms,
             outcome,
@@ -119,75 +200,38 @@ impl Mobilibus {
         })
         .await?;
 
-        match result {
-            Ok(departures) => {
-                let observation = Observation {
-                    stop_id: request.stop_id,
-                    source_request_id: request.id,
-                    observed_at: request.started_at,
-                    trigger,
-                };
-                record_predictions(&observation, &departures).await?;
-                let recent = RecentQuery {
-                    request_id: request.id,
-                    trigger,
-                    departures,
-                };
-                cache::put(&key, &recent, 30.seconds()).await?;
-                Ok(recent.departures)
-            }
-            Err(_) => Ok(Vec::new()),
-        }
+        Ok((request, result.ok()))
     }
+}
 
-    async fn fetch(&self, stop: &Stop) -> Result<Board, client::Error> {
-        self.fetch_board(stop.project_id, stop.source_stop_id).await
+/// What looking a stop up by its code came to.
+pub enum Lookup {
+    Found(FoundStop),
+    NotFound,
+    /// The source failed, so the stop may exist all the same.
+    Unavailable,
+}
+
+/// A response body of the source, and how many trips it carries for the request log.
+trait Answer: DeserializeOwned {
+    fn trips_count(&self) -> Option<i32> {
+        None
     }
+}
 
-    async fn fetch_board(&self, project_id: i32, source_stop_id: i64) -> Result<Board, client::Error> {
-        self.http
-            .get(ENDPOINT)
-            .query([
-                ("project_id", project_id.to_string()),
-                ("stop_id", source_stop_id.to_string()),
-            ])
-            .ensure_successful()
-            .await?
-            .json()
+impl Answer for Vec<FoundStop> {}
+
+impl Answer for Board {
+    fn trips_count(&self) -> Option<i32> {
+        Some(self.trips.iter().map(|trip| trip.departures.len() as i32).sum())
     }
+}
 
-    /// Departures of a stop that is not registered yet, so there is no stop to log the query against.
-    pub async fn preview_departures(&self, project_id: i32, source_stop_id: i64) -> laravel::Result<Vec<Departure>> {
-        departures_from(self.fetch_board(project_id, source_stop_id).await?)
-    }
-
-    /// The API has no lookup by code, so scan the map tiles around the city until the stop shows up.
-    pub async fn find_stop(&self, project_id: i32, code: &str) -> laravel::Result<Option<FoundStop>> {
-        for column in TILE_COLUMNS {
-            for row in TILE_ROWS {
-                let stops: Vec<FoundStop> = self
-                    .http
-                    .get(STOPS_ENDPOINT)
-                    .query([
-                        ("project_id", project_id.to_string()),
-                        ("tile", format!("{column},{row},{MAP_ZOOM}")),
-                    ])
-                    .ensure_successful()
-                    .await?
-                    .json()?;
-
-                if let Some(stop) = stops.into_iter().find(|stop| stop.code.as_deref() == Some(code)) {
-                    return Ok(Some(FoundStop {
-                        name: stop.name.trim().to_owned(),
-                        address: stop.address.trim().to_owned(),
-                        ..stop
-                    }));
-                }
-            }
-        }
-
-        Ok(None)
-    }
+fn board_query(project_id: i32, source_stop_id: i64) -> [(&'static str, String); 2] {
+    [
+        ("project_id", project_id.to_string()),
+        ("stop_id", source_stop_id.to_string()),
+    ]
 }
 
 /// Where a set of predictions came from.

@@ -9,10 +9,10 @@ use laravel::validation::{Field, RuleError, ValidationRule, invalid};
 use serde::Serialize;
 
 use crate::models::{SIM_PROJECT_ID, Stop};
-use crate::services::mobilibus::{FoundStop, Mobilibus};
+use crate::services::mobilibus::{FoundStop, Lookup, Mobilibus};
 
 #[laravel::query]
-pub struct Lookup {
+pub struct Search {
     code: Option<String>,
 }
 
@@ -110,35 +110,49 @@ pub async fn index() -> laravel::Result<Page> {
     Ok(inertia::render("Stops/Index", props! { stops }))
 }
 
-pub async fn create(Query(lookup): Query<Lookup>, mobilibus: Inject<Mobilibus>) -> laravel::Result<Page> {
-    let Some(code) = lookup
+pub async fn create(Query(search): Query<Search>, mobilibus: Inject<Mobilibus>) -> laravel::Result<Page> {
+    let Some(code) = search
         .code
         .map(|code| code.trim().to_owned())
         .filter(|code| !code.is_empty())
     else {
         return Ok(inertia::render(
             "Stops/Create",
-            props! { code => "", notFound => false },
+            props! { code => "", notFound => false, sourceUnavailable => false },
         ));
     };
 
-    let Some(found) = mobilibus.find_stop(SIM_PROJECT_ID, &code).await? else {
-        return Ok(inertia::render("Stops/Create", props! { code, notFound => true }));
+    let found = match mobilibus.find_stop(SIM_PROJECT_ID, &code).await? {
+        Lookup::Found(found) => found,
+        Lookup::NotFound => {
+            return Ok(inertia::render(
+                "Stops/Create",
+                props! { code, notFound => true, sourceUnavailable => false },
+            ));
+        }
+        Lookup::Unavailable => {
+            return Ok(inertia::render(
+                "Stops/Create",
+                props! { code, notFound => false, sourceUnavailable => true },
+            ));
+        }
     };
 
     let lines = lines_of(&mobilibus, &found).await?;
 
     Ok(inertia::render(
         "Stops/Create",
-        props! { code, notFound => false, stop => found, lines },
+        props! { code, notFound => false, sourceUnavailable => lines.is_none(), stop => found, lines => lines.unwrap_or_default() },
     ))
 }
 
 pub async fn store(mobilibus: Inject<Mobilibus>, Valid(form): Valid<StoreStop>) -> laravel::Result<Redirect> {
     let code = form.code.trim().to_owned();
 
-    let Some(found) = mobilibus.find_stop(SIM_PROJECT_ID, &code).await? else {
-        invalid!(code => "Ponto não encontrado. Confira o código.");
+    let found = match mobilibus.find_stop(SIM_PROJECT_ID, &code).await? {
+        Lookup::Found(found) => found,
+        Lookup::NotFound => invalid!(code => "Ponto não encontrado. Confira o código."),
+        Lookup::Unavailable => invalid!(code => "A Mobilibus não respondeu. Tente de novo em instantes."),
     };
 
     let registered = Stop::query()
@@ -189,8 +203,11 @@ pub async fn destroy(stop: Stop) -> laravel::Result<Redirect> {
 }
 
 /// The distinct lines serving the stop with the destinations they announce, so the user can confirm the side of the street.
-async fn lines_of(mobilibus: &Mobilibus, found: &FoundStop) -> laravel::Result<Vec<Line>> {
-    let departures = mobilibus.preview_departures(SIM_PROJECT_ID, found.stop_id).await?;
+/// `None` when the source failed.
+async fn lines_of(mobilibus: &Mobilibus, found: &FoundStop) -> laravel::Result<Option<Vec<Line>>> {
+    let Some(departures) = mobilibus.preview_departures(SIM_PROJECT_ID, found.stop_id).await? else {
+        return Ok(None);
+    };
 
     let distinct: BTreeSet<(String, String, String)> = departures
         .into_iter()
@@ -203,14 +220,16 @@ async fn lines_of(mobilibus: &Mobilibus, found: &FoundStop) -> laravel::Result<V
         })
         .collect();
 
-    Ok(distinct
-        .into_iter()
-        .map(|(short_name, long_name, headsign)| Line {
-            short_name,
-            long_name,
-            headsign,
-        })
-        .collect())
+    Ok(Some(
+        distinct
+            .into_iter()
+            .map(|(short_name, long_name, headsign)| Line {
+                short_name,
+                long_name,
+                headsign,
+            })
+            .collect(),
+    ))
 }
 
 pub mod hidden_routes;
