@@ -3,7 +3,7 @@ use laravel::prelude::*;
 use laravel::time::{Dates, Timestamp};
 use serde::Serialize;
 
-use crate::models::{Outcome, SourceRequest, Stop, Trigger};
+use crate::models::{HiddenRoute, Outcome, SourceRequest, Stop, Trigger};
 use crate::services::mobilibus::{Departure, Mobilibus, TIMEZONE};
 
 const MINIMUM_ARRIVALS: usize = 3;
@@ -16,7 +16,15 @@ struct StopArrivals {
     name: String,
     destination: String,
     arrivals: Vec<Arrival>,
+    hidden_routes: Vec<HiddenLine>,
     source_failure: Option<SourceFailure>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct HiddenLine {
+    id: i64,
+    route_short_name: String,
 }
 
 #[derive(Serialize)]
@@ -44,8 +52,20 @@ pub async fn index(mobilibus: Inject<Mobilibus>) -> laravel::Result<Page> {
     for stop in Stop::query().order_by(Stop::id.asc()).get().await? {
         let departures = mobilibus.departures(&stop, Trigger::Adhoc).await?;
         let source_failure = source_failure(&stop).await?;
+        let hidden = HiddenRoute::query()
+            .filter(HiddenRoute::stop_id.eq(stop.id))
+            .order_by(HiddenRoute::route_short_name.asc())
+            .get()
+            .await?;
         stops.push(StopArrivals {
-            arrivals: upcoming(&stop, departures, now),
+            arrivals: upcoming(&stop, departures, &hidden, now),
+            hidden_routes: hidden
+                .into_iter()
+                .map(|route| HiddenLine {
+                    id: route.id,
+                    route_short_name: route.route_short_name,
+                })
+                .collect(),
             source_failure,
             id: stop.id,
             code: stop.code,
@@ -74,10 +94,16 @@ async fn source_failure(stop: &Stop) -> laravel::Result<Option<SourceFailure>> {
 }
 
 /// The next hour of arrivals heading to the stop's destination, but never fewer than three.
-fn upcoming(stop: &Stop, departures: Vec<Departure>, now: Timestamp) -> Vec<Arrival> {
+fn upcoming(stop: &Stop, departures: Vec<Departure>, hidden: &[HiddenRoute], now: Timestamp) -> Vec<Arrival> {
     let mut departures: Vec<Departure> = departures
         .into_iter()
-        .filter(|departure| stop.heads_to(&departure.headsign) && departure.expected_at >= now)
+        .filter(|departure| {
+            stop.heads_to(&departure.headsign)
+                && departure.expected_at >= now
+                && !hidden
+                    .iter()
+                    .any(|route| route.route_short_name == departure.route_short_name)
+        })
         .collect();
     departures.sort_by_key(|departure| departure.expected_at);
 
