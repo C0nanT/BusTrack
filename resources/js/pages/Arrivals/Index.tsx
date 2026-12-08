@@ -45,9 +45,13 @@ export default function Index({ stops }: Props) {
                     <StopBoard key={stop.id} stop={stop} />
                 ))}
 
-                <nav className="flex gap-4 text-sm text-zinc-500 underline">
-                    <Link href="/passages">Passagens manuais</Link>
-                    <Link href="/source-requests">Consultas à fonte</Link>
+                <nav className="flex flex-wrap gap-x-4 text-sm text-zinc-500 underline">
+                    <Link href="/passages" className="inline-flex min-h-11 items-center">
+                        Passagens manuais
+                    </Link>
+                    <Link href="/source-requests" className="inline-flex min-h-11 items-center">
+                        Consultas à fonte
+                    </Link>
                 </nav>
             </main>
         </>
@@ -69,8 +73,8 @@ function StopBoard({ stop }: { stop: StopArrivals }) {
     return (
         <section className="flex flex-col gap-3">
             <div>
-                <h2 className="font-medium">{stop.name}</h2>
-                <p className="text-sm text-zinc-500">
+                <h2 className="break-words font-medium">{stop.name}</h2>
+                <p className="break-words text-sm text-zinc-500">
                     Ponto {stop.code} · sentido {stop.destination}
                 </p>
                 {stop.updatedAt && <UpdatedAgo updatedAt={stop.updatedAt} />}
@@ -108,7 +112,7 @@ function StopBoard({ stop }: { stop: StopArrivals }) {
 
             {stop.hiddenRoutes.length > 0 && (
                 <details className="rounded-lg bg-white p-4 text-sm shadow-sm">
-                    <summary className="cursor-pointer text-zinc-500">
+                    <summary className="flex min-h-11 cursor-pointer items-center text-zinc-500">
                         Linhas escondidas ({stop.hiddenRoutes.length})
                     </summary>
                     <ul className="mt-3 flex flex-col gap-2">
@@ -118,7 +122,7 @@ function StopBoard({ stop }: { stop: StopArrivals }) {
                                 <button
                                     type="button"
                                     onClick={() => show(route.id)}
-                                    className="rounded-md border border-zinc-300 px-3 py-1 text-zinc-700 hover:bg-zinc-100"
+                                    className="min-h-11 rounded-md border border-zinc-300 px-3 text-zinc-700 hover:bg-zinc-100"
                                 >
                                     Mostrar
                                 </button>
@@ -144,30 +148,32 @@ function ArrivalCard({
 }) {
     return (
         <article
-            className={`flex items-center justify-between gap-4 rounded-lg p-4 shadow-sm ${
+            className={`flex items-center justify-between gap-3 rounded-lg p-4 shadow-sm ${
                 highlighted ? 'bg-emerald-600 text-white' : 'bg-white'
             }`}
         >
-            <div className="min-w-0">
-                <p className={highlighted ? 'text-2xl font-bold' : 'text-lg font-semibold'}>{arrival.routeShortName}</p>
-                <p className={`truncate text-sm ${highlighted ? 'text-emerald-50' : 'text-zinc-500'}`}>
+            <div className="min-w-0 flex-1">
+                <p className={`break-words ${highlighted ? 'text-3xl font-bold' : 'text-lg font-semibold'}`}>
+                    {arrival.routeShortName}
+                </p>
+                <p className={`break-words text-sm ${highlighted ? 'text-emerald-50' : 'text-zinc-500'}`}>
                     {arrival.routeLongName}
                 </p>
             </div>
-            <div className="flex shrink-0 flex-col items-end gap-1">
-                <p className={highlighted ? 'text-3xl font-bold' : 'text-xl font-semibold'}>{arrival.minutes} min</p>
+            <div className="flex shrink-0 flex-col items-end">
+                <p className={highlighted ? 'text-4xl font-bold' : 'text-xl font-semibold'}>{arrival.minutes} min</p>
                 <SourceBadge live={arrival.live} highlighted={highlighted} />
                 <button
                     type="button"
                     onClick={onHide}
-                    className={`text-xs underline ${highlighted ? 'text-emerald-50' : 'text-zinc-500'}`}
+                    className={`min-h-11 px-2 text-sm underline ${highlighted ? 'text-emerald-50' : 'text-zinc-500'}`}
                 >
                     Esconder linha
                 </button>
                 <button
                     type="button"
                     onClick={onPassed}
-                    className={`text-xs underline ${highlighted ? 'text-emerald-50' : 'text-zinc-500'}`}
+                    className={`min-h-11 px-2 text-sm underline ${highlighted ? 'text-emerald-50' : 'text-zinc-500'}`}
                 >
                     Passou agora
                 </button>
