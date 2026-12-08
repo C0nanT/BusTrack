@@ -69,10 +69,13 @@ export default function Index({ requests, stops, filters, missedCollections }: P
     return (
         <>
             <Head title="Consultas à fonte" />
-            <main className="mx-auto flex min-h-screen max-w-md flex-col gap-4 bg-zinc-50 px-4 py-6 text-zinc-900">
+            <main className="mx-auto flex min-h-screen w-full max-w-md flex-col gap-4 overflow-x-hidden bg-zinc-50 px-4 py-6 text-zinc-900">
                 <header className="flex items-baseline justify-between">
                     <h1 className="text-xl font-semibold">Consultas à fonte</h1>
-                    <Link href="/" className="text-sm text-emerald-700 underline">
+                    <Link
+                        href="/"
+                        className="-my-2 inline-flex min-h-11 items-center px-2 text-sm text-emerald-700 underline"
+                    >
                         Chegadas
                     </Link>
                 </header>
@@ -87,7 +90,7 @@ export default function Index({ requests, stops, filters, missedCollections }: P
                             type="date"
                             value={filters.day ?? ''}
                             onChange={(e) => filter({ day: e.target.value || null })}
-                            className="rounded border border-zinc-300 p-2"
+                            className="min-h-11 w-full min-w-0 rounded border border-zinc-300 bg-white px-3 text-base"
                         />
                     </label>
                     <label className="flex flex-col gap-1 text-sm">
@@ -95,7 +98,7 @@ export default function Index({ requests, stops, filters, missedCollections }: P
                         <select
                             value={filters.stop ?? ''}
                             onChange={(e) => filter({ stop: e.target.value ? Number(e.target.value) : null })}
-                            className="rounded border border-zinc-300 p-2"
+                            className="min-h-11 w-full min-w-0 rounded border border-zinc-300 bg-white px-3 text-base"
                         >
                             <option value="">Todos</option>
                             {stops.map((stop) => (
@@ -105,9 +108,10 @@ export default function Index({ requests, stops, filters, missedCollections }: P
                             ))}
                         </select>
                     </label>
-                    <label className="flex items-center gap-2 text-sm">
+                    <label className="flex min-h-11 items-center gap-3 text-sm">
                         <input
                             type="checkbox"
+                            className="size-5"
                             checked={filters.only_failures}
                             onChange={(e) => filter({ only_failures: e.target.checked })}
                         />
@@ -145,12 +149,30 @@ export default function Index({ requests, stops, filters, missedCollections }: P
                     </ol>
                 )}
 
-                <nav className="flex items-center justify-between text-sm">
-                    {requests.prev_page_url ? <Link href={requests.prev_page_url}>Anterior</Link> : <span />}
+                <nav className="flex items-center justify-between gap-2 text-sm">
+                    {requests.prev_page_url ? (
+                        <Link
+                            href={requests.prev_page_url}
+                            className="inline-flex min-h-11 items-center px-3 text-emerald-700 underline"
+                        >
+                            Anterior
+                        </Link>
+                    ) : (
+                        <span />
+                    )}
                     <span className="text-zinc-500">
                         {requests.current_page} / {requests.last_page}
                     </span>
-                    {requests.next_page_url ? <Link href={requests.next_page_url}>Próxima</Link> : <span />}
+                    {requests.next_page_url ? (
+                        <Link
+                            href={requests.next_page_url}
+                            className="inline-flex min-h-11 items-center px-3 text-emerald-700 underline"
+                        >
+                            Próxima
+                        </Link>
+                    ) : (
+                        <span />
+                    )}
                 </nav>
             </main>
         </>
@@ -170,8 +192,8 @@ function RequestCard({ request }: { request: Row }) {
                     {failed ? 'falha' : 'sucesso'}
                 </p>
             </div>
-            <p>{request.stopName ?? 'Busca de ponto (cadastro)'}</p>
-            <p className="truncate text-zinc-500">{request.endpoint}</p>
+            <p className="break-words">{request.stopName ?? 'Busca de ponto (cadastro)'}</p>
+            <p className="break-all text-zinc-500">{request.endpoint}</p>
             {failed && request.failureReason && (
                 <p className="text-amber-900">
                     {reasons[request.failureReason]}
