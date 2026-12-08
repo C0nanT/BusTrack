@@ -36,10 +36,10 @@
 cp .env.example .env
 
 # Desenvolvimento, com hot reload (padrão do .env.example: COMPOSE_FILE=compose.dev.yaml)
-docker compose up -d --remove-orphans
+docker compose up -d
 
 # Produção
-docker compose -f compose.yaml up -d --build --remove-orphans
+docker compose -f compose.yaml up -d --build
 ```
 
 O app fica em `http://localhost:8000` (e na rede local, para abrir pelo celular).
