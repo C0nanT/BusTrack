@@ -28,6 +28,11 @@ pub fn trip_details_3172899() -> Value {
     fixture(include_str!("../fixtures/trip_details_332_3172899.json"))
 }
 
+/// The real trip details of the 0355 metropolitan trip to Florianópolis, captured on Tuesday 2026-12-08, with no bus listed.
+pub fn trip_details_625_4714394() -> Value {
+    fixture(include_str!("../fixtures/trip_details_625_4714394.json"))
+}
+
 /// How many calls went to the departures endpoint, whatever else the page asked the source.
 pub fn departures_calls(http: &laravel::http::client::HttpFake) -> usize {
     http.sent()

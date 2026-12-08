@@ -2,7 +2,10 @@ mod common;
 
 use app::models::{Outcome, SourceRequest};
 use app::seeders;
-use common::{assigned, board, departures_920652, live, sao_paulo, trip_details_3172899};
+use common::{
+    assigned, board, departures_625_28455621, departures_920652, live, sao_paulo, scheduled, trip_details_625_4714394,
+    trip_details_3172899,
+};
 use laravel::http::client;
 use laravel::testing::prelude::*;
 use laravel::time::ZonedDateTime;
@@ -11,6 +14,7 @@ use serde_json::{Value, json};
 const LIVE_TRIP: &str = "3172899S700449P091700";
 const ASSIGNED_TRIP: &str = "3172899S700449P094300";
 const SCHEDULED_TRIP: &str = "3172899S700449P100700";
+const METROPOLITAN_TRIP: &str = "13231S90P161000";
 
 fn monday(time: &str) -> ZonedDateTime {
     sao_paulo(&format!("2026-12-07T{time}"))
@@ -381,4 +385,68 @@ async fn a_selected_live_bus_due_later_joins_the_three_first(app: Application) {
         .has_count("map.buses", 4)
         .equals("map.buses.2.tripFeedId", "c")
         .equals("map.buses.3.tripFeedId", "d");
+}
+
+/// A linked stop, its SIM trip and the metropolitan board, where the 16h58 metropolitan trip is live.
+async fn linked_stop_with_live_metropolitan_bus(app: &Application) -> Value {
+    app.seed(seeders::initial_stop).await;
+    app.seed(seeders::metropolitan_link).await;
+    let mut metropolitan = departures_625_28455621();
+    metropolitan["trips"][0]["departures"][0] = live(METROPOLITAN_TRIP, "16:58:18", false, "16:50:44", 19);
+    metropolitan
+}
+
+#[laravel::test]
+async fn a_metropolitan_trip_asks_the_details_of_project_625_and_shows_its_route_and_stop(app: Application) {
+    app.seed(seeders::initial_stop).await;
+    app.seed(seeders::metropolitan_link).await;
+    let http = client::fake()
+        .with(
+            "mobilibus.com/api/departures*project_id=332*",
+            board(vec![scheduled("3172899S700449P170000", "17:00:00")]),
+        )
+        .with(
+            "mobilibus.com/api/departures*project_id=625*",
+            departures_625_28455621(),
+        )
+        .with("mobilibus.com/api/trip-details*", trip_details_625_4714394());
+    app.travel_to(sao_paulo("2026-12-08T16:51:00"));
+
+    app.get(format!("/?trip={METROPOLITAN_TRIP}"))
+        .await
+        .assert_inertia()
+        .equals("map.tripFeedId", METROPOLITAN_TRIP)
+        .equals("map.failed", false)
+        .equals("map.status", "scheduled")
+        .equals("map.color", "#c6ebd1")
+        .has_count("map.path", 437)
+        .equals("map.path.0", json!([-27.67925, -48.69216]))
+        .equals("map.path.436", json!([-27.59897, -48.55372]))
+        .equals("map.stop", json!({ "lat": -27.59844374, "lng": -48.57813388 }))
+        .equals("map.bus", Value::Null);
+
+    http.assert_sent(|request| request.url().contains("project_id=625") && request.url().contains("trip_id=4714394"));
+}
+
+#[laravel::test]
+async fn a_live_metropolitan_trip_whose_details_list_no_vehicle_has_no_bus_and_no_error(app: Application) {
+    let board_with_live_bus = linked_stop_with_live_metropolitan_bus(&app).await;
+    let _http = client::fake()
+        .with(
+            "mobilibus.com/api/departures*project_id=332*",
+            board(vec![scheduled("3172899S700449P170000", "17:00:00")]),
+        )
+        .with("mobilibus.com/api/departures*project_id=625*", board_with_live_bus)
+        .with("mobilibus.com/api/trip-details*", trip_details_625_4714394());
+    app.travel_to(sao_paulo("2026-12-08T16:51:00"));
+
+    app.get("/")
+        .await
+        .assert_inertia()
+        .equals("map.tripFeedId", METROPOLITAN_TRIP)
+        .equals("map.failed", false)
+        .equals("map.status", "live")
+        .equals("map.bus", Value::Null)
+        .has_count("map.buses", 0)
+        .has_count("map.path", 437);
 }
