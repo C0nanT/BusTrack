@@ -1,5 +1,7 @@
-import { Head, Link, router, usePoll } from '@inertiajs/react';
+import { Head, router, usePoll } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+
+import NavLink from '../../components/NavLink';
 
 interface Arrival {
     tripFeedId: string;
@@ -45,13 +47,9 @@ export default function Index({ stops }: Props) {
                     <StopBoard key={stop.id} stop={stop} />
                 ))}
 
-                <nav className="flex flex-wrap gap-x-4 text-sm text-zinc-500 underline">
-                    <Link href="/passages" className="inline-flex min-h-11 items-center">
-                        Passagens manuais
-                    </Link>
-                    <Link href="/source-requests" className="inline-flex min-h-11 items-center">
-                        Consultas à fonte
-                    </Link>
+                <nav className="flex flex-wrap gap-x-2">
+                    <NavLink href="/passages">Passagens manuais</NavLink>
+                    <NavLink href="/source-requests">Consultas à fonte</NavLink>
                 </nav>
             </main>
         </>
@@ -135,6 +133,27 @@ function StopBoard({ stop }: { stop: StopArrivals }) {
     );
 }
 
+const tones = {
+    highlighted: {
+        card: 'bg-emerald-600 text-white',
+        route: 'text-3xl font-bold',
+        routeName: 'text-emerald-50',
+        minutes: 'text-4xl font-bold',
+        action: 'text-emerald-50',
+        live: 'bg-white text-emerald-700',
+        table: 'bg-emerald-700 text-white',
+    },
+    regular: {
+        card: 'bg-white',
+        route: 'text-lg font-semibold',
+        routeName: 'text-zinc-500',
+        minutes: 'text-xl font-semibold',
+        action: 'text-zinc-500',
+        live: 'bg-emerald-100 text-emerald-800',
+        table: 'bg-zinc-100 text-zinc-600',
+    },
+};
+
 function ArrivalCard({
     arrival,
     highlighted = false,
@@ -146,63 +165,37 @@ function ArrivalCard({
     onHide: () => void;
     onPassed: () => void;
 }) {
+    const tone = tones[highlighted ? 'highlighted' : 'regular'];
+    const actions = [
+        { label: 'Esconder linha', onClick: onHide },
+        { label: 'Passou agora', onClick: onPassed },
+    ];
+
     return (
-        <article
-            className={`flex items-center justify-between gap-3 rounded-lg p-4 shadow-sm ${
-                highlighted ? 'bg-emerald-600 text-white' : 'bg-white'
-            }`}
-        >
+        <article className={`flex items-center justify-between gap-3 rounded-lg p-4 shadow-sm ${tone.card}`}>
             <div className="min-w-0 flex-1">
-                <p className={`break-words ${highlighted ? 'text-3xl font-bold' : 'text-lg font-semibold'}`}>
-                    {arrival.routeShortName}
-                </p>
-                <p className={`break-words text-sm ${highlighted ? 'text-emerald-50' : 'text-zinc-500'}`}>
-                    {arrival.routeLongName}
-                </p>
+                <p className={`break-words ${tone.route}`}>{arrival.routeShortName}</p>
+                <p className={`break-words text-sm ${tone.routeName}`}>{arrival.routeLongName}</p>
             </div>
             <div className="flex shrink-0 flex-col items-end">
-                <p className={highlighted ? 'text-4xl font-bold' : 'text-xl font-semibold'}>{arrival.minutes} min</p>
-                <SourceBadge live={arrival.live} highlighted={highlighted} />
-                <button
-                    type="button"
-                    onClick={onHide}
-                    className={`min-h-11 px-2 text-sm underline ${highlighted ? 'text-emerald-50' : 'text-zinc-500'}`}
+                <p className={tone.minutes}>{arrival.minutes} min</p>
+                <span
+                    className={`rounded-full px-2 py-0.5 text-sm font-medium ${arrival.live ? tone.live : tone.table}`}
                 >
-                    Esconder linha
-                </button>
-                <button
-                    type="button"
-                    onClick={onPassed}
-                    className={`min-h-11 px-2 text-sm underline ${highlighted ? 'text-emerald-50' : 'text-zinc-500'}`}
-                >
-                    Passou agora
-                </button>
+                    {arrival.live ? 'ao vivo' : 'horário de tabela'}
+                </span>
+                {actions.map(({ label, onClick }) => (
+                    <button
+                        key={label}
+                        type="button"
+                        onClick={onClick}
+                        className={`min-h-11 px-2 text-sm underline ${tone.action}`}
+                    >
+                        {label}
+                    </button>
+                ))}
             </div>
         </article>
-    );
-}
-
-function SourceBadge({ live, highlighted }: { live: boolean; highlighted: boolean }) {
-    if (live) {
-        return (
-            <span
-                className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                    highlighted ? 'bg-white text-emerald-700' : 'bg-emerald-100 text-emerald-800'
-                }`}
-            >
-                ao vivo
-            </span>
-        );
-    }
-
-    return (
-        <span
-            className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                highlighted ? 'bg-emerald-700 text-white' : 'bg-zinc-100 text-zinc-600'
-            }`}
-        >
-            horário de tabela
-        </span>
     );
 }
 

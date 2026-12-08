@@ -1,5 +1,6 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 
+import NavLink from '../../components/NavLink';
 import type { Paginated } from '../../types';
 
 interface Row {
@@ -27,6 +28,8 @@ interface Props {
     missedCollections: MissedCollection[];
     filters: { day: string | null; stop: number | null; only_failures: boolean };
 }
+
+const fieldClass = 'min-h-11 w-full min-w-0 rounded border border-zinc-300 bg-white px-3 text-base';
 
 const reasons: Record<NonNullable<Row['failureReason']>, string> = {
     timeout: 'tempo esgotado',
@@ -69,15 +72,10 @@ export default function Index({ requests, stops, filters, missedCollections }: P
     return (
         <>
             <Head title="Consultas à fonte" />
-            <main className="mx-auto flex min-h-screen w-full max-w-md flex-col gap-4 overflow-x-hidden bg-zinc-50 px-4 py-6 text-zinc-900">
+            <main className="mx-auto flex min-h-screen w-full max-w-md flex-col gap-4 bg-zinc-50 px-4 py-6 text-zinc-900">
                 <header className="flex items-baseline justify-between">
                     <h1 className="text-xl font-semibold">Consultas à fonte</h1>
-                    <Link
-                        href="/"
-                        className="-my-2 inline-flex min-h-11 items-center px-2 text-sm text-emerald-700 underline"
-                    >
-                        Chegadas
-                    </Link>
+                    <NavLink href="/">Chegadas</NavLink>
                 </header>
 
                 <form
@@ -90,7 +88,7 @@ export default function Index({ requests, stops, filters, missedCollections }: P
                             type="date"
                             value={filters.day ?? ''}
                             onChange={(e) => filter({ day: e.target.value || null })}
-                            className="min-h-11 w-full min-w-0 rounded border border-zinc-300 bg-white px-3 text-base"
+                            className={fieldClass}
                         />
                     </label>
                     <label className="flex flex-col gap-1 text-sm">
@@ -98,7 +96,7 @@ export default function Index({ requests, stops, filters, missedCollections }: P
                         <select
                             value={filters.stop ?? ''}
                             onChange={(e) => filter({ stop: e.target.value ? Number(e.target.value) : null })}
-                            className="min-h-11 w-full min-w-0 rounded border border-zinc-300 bg-white px-3 text-base"
+                            className={fieldClass}
                         >
                             <option value="">Todos</option>
                             {stops.map((stop) => (
@@ -127,7 +125,7 @@ export default function Index({ requests, stops, filters, missedCollections }: P
                                 className="rounded-lg bg-zinc-200 p-3 text-sm shadow-sm"
                             >
                                 <p className="font-semibold text-zinc-800">Coleta não rodou</p>
-                                <p>
+                                <p className="break-words">
                                     {dayFormat.format(new Date(`${missed.date}T12:00:00-03:00`))} · {missed.stopName}
                                 </p>
                             </li>
@@ -149,34 +147,20 @@ export default function Index({ requests, stops, filters, missedCollections }: P
                     </ol>
                 )}
 
-                <nav className="flex items-center justify-between gap-2 text-sm">
-                    {requests.prev_page_url ? (
-                        <Link
-                            href={requests.prev_page_url}
-                            className="inline-flex min-h-11 items-center px-3 text-emerald-700 underline"
-                        >
-                            Anterior
-                        </Link>
-                    ) : (
-                        <span />
-                    )}
-                    <span className="text-zinc-500">
+                <nav className="flex items-center justify-between gap-2">
+                    <PagerLink href={requests.prev_page_url}>Anterior</PagerLink>
+                    <span className="text-sm text-zinc-500">
                         {requests.current_page} / {requests.last_page}
                     </span>
-                    {requests.next_page_url ? (
-                        <Link
-                            href={requests.next_page_url}
-                            className="inline-flex min-h-11 items-center px-3 text-emerald-700 underline"
-                        >
-                            Próxima
-                        </Link>
-                    ) : (
-                        <span />
-                    )}
+                    <PagerLink href={requests.next_page_url}>Próxima</PagerLink>
                 </nav>
             </main>
         </>
     );
+}
+
+function PagerLink({ href, children }: { href: string | null; children: string }) {
+    return href ? <NavLink href={href}>{children}</NavLink> : <span />;
 }
 
 function RequestCard({ request }: { request: Row }) {

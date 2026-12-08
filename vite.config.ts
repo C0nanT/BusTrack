@@ -27,7 +27,9 @@ export default defineConfig({
         tailwindcss(),
     ]),
     server: {
-        host: 'localhost',
+        // DEV_HOST is the PC's LAN address: opens Vite to the phone and puts it in public/hot.
+        host: process.env.DEV_HOST ? true : 'localhost',
+        hmr: process.env.DEV_HOST ? { host: process.env.DEV_HOST } : undefined,
         // The app writes to storage/ and Cargo to target/: neither is a change to the frontend.
         watch: { ignored: ['**/storage/**', '**/target/**'] },
     },
