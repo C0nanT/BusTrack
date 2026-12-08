@@ -70,6 +70,7 @@ export default function Index({ stops, map }: Props) {
                         <nav className="flex flex-wrap gap-x-2">
                             <NavLink href="/passages">Passagens manuais</NavLink>
                             <NavLink href="/source-requests">Consultas à fonte</NavLink>
+                            <NavLink href="/delays">Atrasos</NavLink>
                         </nav>
                     </div>
                 </div>
