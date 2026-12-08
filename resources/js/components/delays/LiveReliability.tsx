@@ -12,9 +12,19 @@ export interface LiveReliabilityData {
     bands: Band[];
     manualTrips: number;
     gpsOnlyTrips: number;
+    noLiveData: boolean;
 }
 
 export default function LiveReliability({ reliability }: { reliability: LiveReliabilityData }) {
+    if (reliability.noLiveData) {
+        return (
+            <section className="flex flex-col gap-2 rounded-xl bg-white p-3 shadow-sm">
+                <h2 className="text-base font-semibold">Confiabilidade do ao vivo</h2>
+                <p className="text-sm text-zinc-500">Sem dado ao vivo: as linhas metropolitanas só têm tabela.</p>
+            </section>
+        );
+    }
+
     return (
         <section className="flex flex-col gap-2 rounded-xl bg-white p-3 shadow-sm">
             <h2 className="text-base font-semibold">Confiabilidade do ao vivo</h2>

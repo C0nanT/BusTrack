@@ -1,10 +1,13 @@
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
+import type { Network } from '../../types';
 import { minutes } from './format';
+import { routeKey, routeLabel, type RouteOption } from './routes';
 
 export interface WeekRoute {
     weekStart: string;
     route: string;
+    network: Network;
     medianMinutes: number;
     trips: number;
 }
@@ -21,15 +24,16 @@ function weekLabel(weekStart: string) {
     return `${day}/${month}`;
 }
 
-export default function WeeklyChart({ weekly, routes }: { weekly: WeekRoute[]; routes: string[] }) {
-    const shown = routes.filter((route) => weekly.some((entry) => entry.route === route));
-    const colorOf = (route: string) => SERIES[routes.indexOf(route) % SERIES.length];
+export default function WeeklyChart({ weekly, routes }: { weekly: WeekRoute[]; routes: RouteOption[] }) {
+    const shown = routes.filter((option) => weekly.some((entry) => routeKey(entry) === routeKey(option)));
+    const colorOf = (option: RouteOption) =>
+        SERIES[routes.findIndex((candidate) => routeKey(candidate) === routeKey(option)) % SERIES.length];
     const weeks = [...new Set(weekly.map((entry) => entry.weekStart))];
     const rows = weeks.map((weekStart) => {
         const row: Record<string, number | string> = { weekStart };
         for (const entry of weekly) {
             if (entry.weekStart === weekStart) {
-                row[entry.route] = entry.medianMinutes;
+                row[routeKey(entry)] = entry.medianMinutes;
             }
         }
 
@@ -43,13 +47,13 @@ export default function WeeklyChart({ weekly, routes }: { weekly: WeekRoute[]; r
             {shown.length > 1 && (
                 <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm" style={{ color: INK }}>
                     {shown.map((route) => (
-                        <li key={route} className="flex items-center gap-1.5">
+                        <li key={routeKey(route)} className="flex items-center gap-1.5">
                             <span
                                 aria-hidden
                                 className="inline-block size-3 rounded-sm"
                                 style={{ backgroundColor: colorOf(route) }}
                             />
-                            Linha {route}
+                            {routeLabel(route)}
                         </li>
                     ))}
                 </ul>
@@ -77,13 +81,17 @@ export default function WeeklyChart({ weekly, routes }: { weekly: WeekRoute[]; r
                         <Tooltip
                             cursor={{ fill: '#f4f4f5' }}
                             labelFormatter={(weekStart) => `Semana de ${weekLabel(weekStart as string)}`}
-                            formatter={(value, route) => [`${minutes(Number(value))} min`, `Linha ${route}`]}
+                            formatter={(value, key) => {
+                                const option = routes.find((candidate) => routeKey(candidate) === key);
+
+                                return [`${minutes(Number(value))} min`, option ? routeLabel(option) : String(key)];
+                            }}
                             contentStyle={{ fontSize: 14, color: INK }}
                         />
                         {shown.map((route) => (
                             <Bar
-                                key={route}
-                                dataKey={route}
+                                key={routeKey(route)}
+                                dataKey={routeKey(route)}
                                 fill={colorOf(route)}
                                 maxBarSize={28}
                                 radius={[4, 4, 0, 0]}
@@ -110,11 +118,11 @@ export default function WeeklyChart({ weekly, routes }: { weekly: WeekRoute[]; r
                         <tbody>
                             {weekly.map((entry) => (
                                 <tr
-                                    key={entry.weekStart + entry.route}
+                                    key={entry.weekStart + routeKey(entry)}
                                     className="border-b border-zinc-100 last:border-0"
                                 >
                                     <td className="px-3 py-2">{weekLabel(entry.weekStart)}</td>
-                                    <td className="px-3 py-2">{entry.route}</td>
+                                    <td className="px-3 py-2">{routeLabel(entry)}</td>
                                     <td className="px-3 py-2 text-right tabular-nums">
                                         {minutes(entry.medianMinutes)}
                                     </td>

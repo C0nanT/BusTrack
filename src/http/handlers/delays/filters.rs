@@ -3,6 +3,7 @@ use laravel::time::civil::Date;
 use laravel::validation::{Field, RuleError, ValidationRule};
 use serde::Serialize;
 
+use crate::models::Network;
 use crate::services::mobilibus::TIMEZONE;
 
 /// The period ends today and starts this many days earlier: four whole weeks.
@@ -43,6 +44,7 @@ impl ValidationRule for EndsWithinPeriod {
 pub struct Filters {
     stop: Option<i64>,
     route: Option<String>,
+    network: Option<Network>,
     from: Option<Date>,
     #[validate(EndsWithinPeriod, label = "fim")]
     to: Option<Date>,
@@ -53,6 +55,8 @@ pub struct Filters {
 pub struct Applied {
     pub stop: Option<i64>,
     pub route: Option<String>,
+    /// The network of `route`: a number alone never tells the two networks apart.
+    pub network: Network,
     pub from: Date,
     pub to: Date,
 }
@@ -72,6 +76,7 @@ impl Filters {
         Ok(Applied {
             stop: self.stop.or_else(|| stop_ids.first().copied()),
             route: self.route.filter(|route| !route.is_empty()),
+            network: self.network.unwrap_or_default(),
             from,
             to,
         })

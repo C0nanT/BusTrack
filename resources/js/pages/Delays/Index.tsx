@@ -6,25 +6,29 @@ import { FiguresCells, FiguresHeaders, type Figures } from '../../components/del
 import LiveReliability, { type LiveReliabilityData } from '../../components/delays/LiveReliability';
 import SlotsTable, { type Slot } from '../../components/delays/SlotsTable';
 import Page from '../../components/Page';
+import type { Network } from '../../types';
 import { card, empty, field, label } from '../../components/styles';
+import { routeKey, type RouteOption } from '../../components/delays/routes';
 
 const WeeklyChart = lazy(() => import('../../components/delays/WeeklyChart'));
 
 type RouteSummary = Figures & {
     route: string;
+    network: Network;
     withoutTimetable: number;
 };
 
 interface Filters {
     stop: number | null;
     route: string | null;
+    network: Network;
     from: string;
     to: string;
 }
 
 interface Props {
     stops: { id: number; name: string }[];
-    routes: string[];
+    routes: RouteOption[];
     filters: Filters;
     summary: RouteSummary[];
     weekly: WeekRoute[];
@@ -44,6 +48,7 @@ export default function Index({ stops, routes, filters, summary, liveReliability
             {
                 stop: next.stop || undefined,
                 route: next.route || undefined,
+                network: next.route ? next.network : undefined,
                 from: next.from || undefined,
                 to: next.to || undefined,
             },
@@ -71,14 +76,18 @@ export default function Index({ stops, routes, filters, summary, liveReliability
                 <label className={label}>
                     Linha
                     <select
-                        value={filters.route ?? ''}
-                        onChange={(e) => filter({ route: e.target.value || null })}
+                        value={filters.route ? routeKey({ route: filters.route, network: filters.network }) : ''}
+                        onChange={(e) => {
+                            const chosen = routes.find((option) => routeKey(option) === e.target.value);
+                            filter({ route: chosen?.route ?? null, network: chosen?.network ?? 'sim' });
+                        }}
                         className={field}
                     >
                         <option value="">Todas</option>
-                        {routes.map((route) => (
-                            <option key={route} value={route}>
-                                {route}
+                        {routes.map((option) => (
+                            <option key={routeKey(option)} value={routeKey(option)}>
+                                {option.route}
+                                {option.network === 'metropolitan' && ' (metropolitana)'}
                             </option>
                         ))}
                     </select>
@@ -136,8 +145,15 @@ function SummaryTable({ summary }: { summary: RouteSummary[] }) {
                 </thead>
                 <tbody>
                     {summary.map((row) => (
-                        <tr key={row.route} className="border-b border-zinc-100 last:border-0">
-                            <th className="px-3 py-2 text-left font-semibold">{row.route}</th>
+                        <tr key={routeKey(row)} className="border-b border-zinc-100 last:border-0">
+                            <th className="px-3 py-2 text-left font-semibold">
+                                {row.route}
+                                {row.network === 'metropolitan' && (
+                                    <span className="ml-1 rounded bg-zinc-100 px-1 text-xs font-normal text-zinc-500">
+                                        metropolitana
+                                    </span>
+                                )}
+                            </th>
                             <FiguresCells figures={row} />
                             <td className="px-3 py-2 text-right tabular-nums">{row.withoutTimetable}</td>
                         </tr>

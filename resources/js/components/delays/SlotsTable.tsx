@@ -1,7 +1,10 @@
+import type { Network } from '../../types';
+import { routeKey } from './routes';
 import { FiguresCells, FiguresHeaders, type Figures } from './Figures';
 
 export type Slot = Figures & {
     route: string;
+    network: Network;
     startsAt: string;
 };
 
@@ -22,10 +25,17 @@ export default function SlotsTable({ slots }: { slots: Slot[] }) {
                     <tbody>
                         {slots.map((slot) => (
                             <tr
-                                key={`${slot.route}-${slot.startsAt}`}
+                                key={`${routeKey(slot)}-${slot.startsAt}`}
                                 className="border-b border-zinc-100 last:border-0"
                             >
-                                <th className="px-3 py-2 text-left font-semibold">{slot.route}</th>
+                                <th className="px-3 py-2 text-left font-semibold">
+                                    {slot.route}
+                                    {slot.network === 'metropolitan' && (
+                                        <span className="ml-1 rounded bg-zinc-100 px-1 text-xs font-normal text-zinc-500">
+                                            metropolitana
+                                        </span>
+                                    )}
+                                </th>
                                 <td className="px-3 py-2 tabular-nums">{slot.startsAt}</td>
                                 <FiguresCells figures={slot} />
                             </tr>

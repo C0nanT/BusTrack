@@ -197,7 +197,9 @@ async fn the_stop_route_and_period_filters_narrow_the_summary(app: Application) 
     .has_count("summary", 1)
     .equals("summary.0.route", "670")
     .equals("summary.0.tripsWithDelay", 1)
-    .equals("routes", ["5", "670"])
+    .has_count("routes", 2)
+    .equals("routes.0.route", "5")
+    .equals("routes.1.route", "670")
     .etc();
 }
 
