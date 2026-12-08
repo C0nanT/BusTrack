@@ -6,7 +6,7 @@ use serde::Serialize;
 
 use super::stats::{mean, minutes_between};
 use super::trips::{Trip, TripKey};
-use crate::models::{PassageOrigin, Prediction};
+use crate::models::{Network, PassageOrigin, Prediction};
 use crate::services::mobilibus::TIMEZONE;
 
 /// Lead time bands in minutes, each including its upper bound; a prediction made earlier than the last is left out.
@@ -33,9 +33,12 @@ pub struct LiveReliability {
     /// Trips with at least one live prediction in a band, by the origin of their passage.
     manual_trips: usize,
     gps_only_trips: usize,
+    /// Only metropolitan trips are in the analysis, and those never have a live prediction.
+    no_live_data: bool,
 }
 
 pub async fn of_live(stop_id: i64, from: Date, to: Date, trips: &[Trip]) -> laravel::Result<LiveReliability> {
+    let no_live_data = !trips.is_empty() && trips.iter().all(|trip| trip.network == Network::Metropolitan);
     let passed: HashMap<TripKey, &Trip> = trips
         .iter()
         .filter(|trip| trip.passed_at.is_some())
@@ -47,6 +50,7 @@ pub async fn of_live(stop_id: i64, from: Date, to: Date, trips: &[Trip]) -> lara
     let until = to.checked_add(SLACK_DAYS.days())?.in_tz(TIMEZONE)?.timestamp();
     let predictions = Prediction::query()
         .filter(Prediction::stop_id.eq(stop_id))
+        .filter(Prediction::network.eq(Network::Sim))
         .filter(Prediction::observed_at.ge(since))
         .filter(Prediction::observed_at.lt(until))
         .filter(Prediction::live.eq(true))
@@ -60,6 +64,7 @@ pub async fn of_live(stop_id: i64, from: Date, to: Date, trips: &[Trip]) -> lara
             continue;
         };
         let key = TripKey {
+            network: prediction.network,
             trip_feed_id: &prediction.trip_feed_id,
             operating_on,
         };
@@ -100,5 +105,6 @@ pub async fn of_live(stop_id: i64, from: Date, to: Date, trips: &[Trip]) -> lara
         bands,
         manual_trips: trips_of(PassageOrigin::Manual),
         gps_only_trips: trips_of(PassageOrigin::Gps),
+        no_live_data,
     })
 }

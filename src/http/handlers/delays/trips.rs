@@ -4,7 +4,7 @@ use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 
 use super::stats::minutes_between;
-use crate::models::{Passage, PassageOrigin, PassageStatus};
+use crate::models::{Network, Passage, PassageOrigin, PassageStatus};
 
 /// What one trip of the day came to, settled from its passages.
 #[derive(Clone, Debug, PartialEq)]
@@ -19,6 +19,7 @@ pub enum Outcome {
 /// Identifies one trip at the stop on one operating day.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct TripKey<'a> {
+    pub network: Network,
     pub trip_feed_id: &'a str,
     pub operating_on: Date,
 }
@@ -26,6 +27,7 @@ pub struct TripKey<'a> {
 /// One trip at the stop on one operating day. A manual passage settles it over the GPS one.
 #[derive(Clone, Debug)]
 pub struct Trip {
+    pub network: Network,
     pub trip_feed_id: String,
     pub origin: PassageOrigin,
     /// The real time at the stop, when the trip passed.
@@ -39,6 +41,7 @@ pub struct Trip {
 impl Trip {
     pub fn key(&self) -> TripKey<'_> {
         TripKey {
+            network: self.network,
             trip_feed_id: &self.trip_feed_id,
             operating_on: self.operating_on,
         }
@@ -56,6 +59,7 @@ impl Trip {
         };
 
         Self {
+            network: passage.network,
             trip_feed_id: passage.trip_feed_id.clone(),
             origin: passage.origin,
             passed_at,
@@ -67,7 +71,7 @@ impl Trip {
     }
 }
 
-/// The stop's trips operating between `from` and `to`, whatever their route.
+/// The stop's trips operating between `from` and `to`, whatever their network or route.
 pub async fn load(stop_id: i64, from: Date, to: Date) -> laravel::Result<Vec<Trip>> {
     let passages = Passage::query()
         .filter(Passage::stop_id.eq(stop_id))
@@ -79,6 +83,7 @@ pub async fn load(stop_id: i64, from: Date, to: Date) -> laravel::Result<Vec<Tri
     let mut settled: HashMap<TripKey, &Passage> = HashMap::new();
     for passage in &passages {
         let key = TripKey {
+            network: passage.network,
             trip_feed_id: &passage.trip_feed_id,
             operating_on: passage.operating_on,
         };
@@ -90,8 +95,9 @@ pub async fn load(stop_id: i64, from: Date, to: Date) -> laravel::Result<Vec<Tri
 
     let mut trips: Vec<Trip> = settled.into_values().map(Trip::settled_from).collect();
     trips.sort_by(|a, b| {
-        (&a.route, a.operating_on, a.scheduled_at, &a.trip_feed_id).cmp(&(
+        (&a.route, a.network, a.operating_on, a.scheduled_at, &a.trip_feed_id).cmp(&(
             &b.route,
+            b.network,
             b.operating_on,
             b.scheduled_at,
             &b.trip_feed_id,

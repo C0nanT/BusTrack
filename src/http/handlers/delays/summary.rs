@@ -2,6 +2,7 @@ use serde::Serialize;
 
 use super::stats::{mean, median};
 use super::trips::{Outcome, Trip, outcomes_by};
+use crate::models::Network;
 
 /// Trips with a computed delay under this count are too few to conclude anything.
 const MIN_TRIPS: usize = 5;
@@ -59,16 +60,18 @@ impl Figures {
 #[serde(rename_all = "camelCase")]
 pub struct RouteSummary {
     route: String,
+    network: Network,
     #[serde(flatten)]
     figures: Figures,
     without_timetable: usize,
 }
 
 pub fn by_route(trips: &[Trip]) -> Vec<RouteSummary> {
-    outcomes_by(trips, |trip| Some(trip.route.as_str()))
+    outcomes_by(trips, |trip| Some((trip.route.as_str(), trip.network)))
         .into_iter()
-        .map(|(route, outcomes)| RouteSummary {
+        .map(|((route, network), outcomes)| RouteSummary {
             route: route.to_owned(),
+            network,
             without_timetable: outcomes
                 .iter()
                 .filter(|outcome| ***outcome == Outcome::PassedWithoutTimetable)

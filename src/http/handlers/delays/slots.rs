@@ -3,6 +3,7 @@ use serde::Serialize;
 
 use super::summary::Figures;
 use super::trips::{Trip, outcomes_by};
+use crate::models::Network;
 use crate::services::mobilibus::TIMEZONE;
 
 const SLOT_MINUTES: i8 = 15;
@@ -12,6 +13,7 @@ const SLOT_MINUTES: i8 = 15;
 #[serde(rename_all = "camelCase")]
 pub struct Slot {
     route: String,
+    network: Network,
     /// Start of the slot in São Paulo time, like `11:15`.
     starts_at: String,
     #[serde(flatten)]
@@ -22,11 +24,12 @@ pub struct Slot {
 pub fn by_route_and_slot(trips: &[Trip]) -> Vec<Slot> {
     outcomes_by(trips, |trip| {
         let starts_at = slot_start(trip.scheduled_at?)?;
-        Some((trip.route.as_str(), starts_at))
+        Some((trip.route.as_str(), trip.network, starts_at))
     })
     .into_iter()
-    .map(|((route, starts_at), outcomes)| Slot {
+    .map(|((route, network, starts_at), outcomes)| Slot {
         route: route.to_owned(),
+        network,
         starts_at,
         figures: Figures::of(&outcomes),
     })

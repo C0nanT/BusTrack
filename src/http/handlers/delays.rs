@@ -10,8 +10,14 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde::Serialize;
 
-use crate::models::Stop;
+use crate::models::{Network, Stop};
 use filters::Filters;
+
+#[derive(Serialize)]
+struct RouteOption {
+    network: Network,
+    route: String,
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -38,9 +44,20 @@ pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
         Some(stop) => trips::load(stop, filters.from, filters.to).await?,
         None => Vec::new(),
     };
-    let mut routes: Vec<String> = trips.iter().map(|trip| trip.route.clone()).collect();
-    routes.dedup();
-    trips.retain(|trip| filters.route.as_ref().is_none_or(|route| *route == trip.route));
+    let mut routes: Vec<RouteOption> = trips
+        .iter()
+        .map(|trip| RouteOption {
+            network: trip.network,
+            route: trip.route.clone(),
+        })
+        .collect();
+    routes.dedup_by(|a, b| (a.network, &a.route) == (b.network, &b.route));
+    trips.retain(|trip| {
+        filters
+            .route
+            .as_ref()
+            .is_none_or(|route| *route == trip.route && filters.network == trip.network)
+    });
 
     let live_reliability = match filters.stop {
         Some(stop) => reliability::of_live(stop, filters.from, filters.to, &trips).await?,
