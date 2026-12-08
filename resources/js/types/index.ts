@@ -15,14 +15,29 @@ export interface TripMap {
     failed: boolean;
     path: [number, number][];
     stop: { lat: number; lng: number } | null;
-    bus: {
-        vehicleId: string;
-        lat: number;
-        lng: number;
-        heading: number;
-        positionAt: string;
-        ageSeconds: number;
-    } | null;
+    bus: Bus | null;
+    /** Every live bus of the list, the selected one included. */
+    buses: Bus[];
+}
+
+export interface Bus {
+    tripFeedId: string;
+    routeShortName: string;
+    vehicleId: string;
+    lat: number;
+    lng: number;
+    heading: number;
+    positionAt: string;
+    ageSeconds: number;
+    /** `[lat, lng]` points of the route ahead of the bus, up to the stop. */
+    path: [number, number][];
+}
+
+/** By arrival order: soonest green, then blue, then red; purple for a selected bus due after those. */
+const BUS_PALETTE = ['#16a34a', '#2563eb', '#dc2626', '#9333ea'];
+
+export function busColors(buses: Bus[]): Record<string, string> {
+    return Object.fromEntries(buses.map((bus, index) => [bus.tripFeedId, BUS_PALETTE[index % BUS_PALETTE.length]]));
 }
 
 export type PassageStatus = 'passed' | 'not_passed' | 'no_data';
@@ -33,7 +48,6 @@ export interface StopForm {
     name: string;
     address: string;
     destination: string;
-    collectionWeekdays: number[];
-    collectionStartsAt: string;
-    collectionEndsAt: string;
+    /** Automatic collection runs until then; null before the first visit to the arrivals page. */
+    collectingUntil: string | null;
 }

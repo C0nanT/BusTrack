@@ -1,5 +1,8 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Link } from '@inertiajs/react';
 
+import { FieldError } from '../../components/StopFields';
+import Page from '../../components/Page';
+import { card, field, label, meta, primaryButton, secondaryLink } from '../../components/styles';
 import type { PassageStatus } from '../../types';
 
 interface Props {
@@ -15,67 +18,54 @@ interface Props {
 
 export default function Edit({ passage }: Props) {
     return (
-        <>
-            <Head title="Editar passagem" />
-            <main className="mx-auto flex min-h-screen max-w-md flex-col gap-4 bg-zinc-50 px-4 py-6 text-zinc-900">
-                <h1 className="text-xl font-semibold">Editar passagem</h1>
-                <div>
-                    <h2 className="font-medium">Linha {passage.routeShortName}</h2>
-                    <p className="text-sm text-zinc-500">{passage.stopName}</p>
-                </div>
+        <Page title="Editar passagem">
+            <Form action={`/passages/${passage.id}`} method="put" className="flex flex-col gap-4">
+                {({ errors, processing }) => (
+                    <>
+                        <div className={`flex flex-col gap-4 p-4 ${card}`}>
+                            <div className="flex items-baseline gap-3">
+                                <span className="text-2xl font-bold">{passage.routeShortName}</span>
+                                <span className={`truncate ${meta}`}>{passage.stopName}</span>
+                            </div>
 
-                <Form action={`/passages/${passage.id}`} method="put" className="flex flex-col gap-4">
-                    {({ errors, processing }) => (
-                        <>
-                            <label className="flex flex-col gap-1 text-sm">
-                                Data
-                                <input
-                                    type="date"
-                                    name="date"
-                                    defaultValue={passage.date}
-                                    className="rounded-lg border border-zinc-300 bg-white p-3"
-                                />
-                                {errors.date && <span className="text-red-600">{errors.date}</span>}
-                            </label>
+                            <div className="grid grid-cols-2 gap-3">
+                                <label className={label}>
+                                    Data
+                                    <input type="date" name="date" defaultValue={passage.date} className={field} />
+                                    <FieldError message={errors.date} />
+                                </label>
 
-                            <label className="flex flex-col gap-1 text-sm">
-                                Horário
-                                <input
-                                    type="time"
-                                    name="time"
-                                    defaultValue={passage.time ?? ''}
-                                    className="rounded-lg border border-zinc-300 bg-white p-3"
-                                />
-                                {errors.time && <span className="text-red-600">{errors.time}</span>}
-                            </label>
+                                <label className={label}>
+                                    Horário
+                                    <input
+                                        type="time"
+                                        name="time"
+                                        defaultValue={passage.time ?? ''}
+                                        className={field}
+                                    />
+                                    <FieldError message={errors.time} />
+                                </label>
+                            </div>
 
-                            <label className="flex flex-col gap-1 text-sm">
+                            <label className={label}>
                                 Situação
-                                <select
-                                    name="status"
-                                    defaultValue={passage.status}
-                                    className="rounded-lg border border-zinc-300 bg-white p-3"
-                                >
+                                <select name="status" defaultValue={passage.status} className={field}>
                                     <option value="passed">Passou</option>
                                     <option value="not_passed">Não passou</option>
                                 </select>
-                                {errors.status && <span className="text-red-600">{errors.status}</span>}
+                                <FieldError message={errors.status} />
                             </label>
+                        </div>
 
-                            <button
-                                type="submit"
-                                disabled={processing}
-                                className="rounded-lg bg-emerald-600 p-3 font-medium text-white"
-                            >
-                                Salvar
-                            </button>
-                            <Link href="/passages" className="text-center text-sm text-zinc-500">
-                                Cancelar
-                            </Link>
-                        </>
-                    )}
-                </Form>
-            </main>
-        </>
+                        <button type="submit" disabled={processing} className={primaryButton}>
+                            Salvar
+                        </button>
+                        <Link href="/passages" className={secondaryLink}>
+                            Cancelar
+                        </Link>
+                    </>
+                )}
+            </Form>
+        </Page>
     );
 }

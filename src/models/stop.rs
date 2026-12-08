@@ -1,12 +1,11 @@
-use laravel::db::Json;
-use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::model::{Faker, IntoCreate, create, factory, model, update};
 use laravel::str::Str;
-use laravel::time::civil::{self, Date, Time};
-use laravel::time::{Timestamp, ZonedDateTime};
-
-use crate::services::mobilibus::TIMEZONE;
+use laravel::time::{Dates, Timestamp, ToSpan};
 
 pub const SIM_PROJECT_ID: i32 = 332;
+
+/// How long automatic collection keeps running after the last visit to the arrivals page.
+pub const COLLECTION_MINUTES: i64 = 30;
 
 #[model]
 pub struct Stop {
@@ -17,10 +16,8 @@ pub struct Stop {
     pub name: String,
     pub address: String,
     pub destination: String,
-    /// ISO weekday numbers, Monday = 1 through Sunday = 7.
-    pub collection_weekdays: Json<Vec<i8>>,
-    pub collection_starts_at: Time,
-    pub collection_ends_at: Time,
+    /// Automatic collection runs until this moment; empty before the first visit.
+    pub collecting_until: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -30,34 +27,24 @@ impl Stop {
         normalize(headsign) == normalize(&self.destination)
     }
 
-    /// Whether automatic collection runs at this local time; the window ends before `collection_ends_at`.
-    pub fn collects_at(&self, local: &ZonedDateTime) -> bool {
-        let time = local.time();
-        self.collects_on(local.date()) && time >= self.collection_starts_at && time < self.collection_ends_at
+    /// Whether automatic collection runs at `now`; it stops at `collecting_until`.
+    pub fn collects_at(&self, now: Timestamp) -> bool {
+        self.collecting_until.is_some_and(|until| now < until)
     }
 
-    pub fn collects_on(&self, day: Date) -> bool {
-        self.collection_weekdays.contains(&day.weekday().to_monday_one_offset())
-    }
+    /// Keeps every stop collecting until `COLLECTION_MINUTES` after `now`.
+    pub async fn keep_collecting(now: Timestamp) -> laravel::Result<()> {
+        update!(Stop::query() {
+            collecting_until: Some(now.plus(COLLECTION_MINUTES.minutes())),
+        })
+        .await?;
 
-    /// When the collection window of `day` closes, or `None` if the stop does not collect that day.
-    pub fn window_end_on(&self, day: Date) -> laravel::Result<Option<Timestamp>> {
-        if !self.collects_on(day) {
-            return Ok(None);
-        }
-
-        Ok(Some(
-            day.to_datetime(self.collection_ends_at).in_tz(TIMEZONE)?.timestamp(),
-        ))
+        Ok(())
     }
 }
 
 fn normalize(text: &str) -> String {
     text.ascii().trim().to_lowercase()
-}
-
-pub fn weekdays() -> Json<Vec<i8>> {
-    Json(vec![1, 2, 3, 4, 5])
 }
 
 #[factory(Stop)]
@@ -72,9 +59,6 @@ impl StopFactory {
             name: fake.street_address(),
             address: fake.street_address(),
             destination: "TICEN",
-            collection_weekdays: weekdays(),
-            collection_starts_at: civil::time(11, 0, 0, 0),
-            collection_ends_at: civil::time(12, 0, 0, 0),
         })
     }
 }

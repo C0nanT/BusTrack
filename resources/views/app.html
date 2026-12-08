@@ -2,7 +2,7 @@
 <html lang="pt-BR">
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <link rel="manifest" href="/manifest.webmanifest">
         <meta name="theme-color" content="#059669">
         <meta name="mobile-web-app-capable" content="yes">
@@ -16,7 +16,7 @@
         {{ vite("resources/js/app.tsx", "resources/js/pages/" ~ page.component ~ ".tsx") }}
         {{ inertia_head }}
     </head>
-    <body class="antialiased">
+    <body class="bg-zinc-200 antialiased">
         {{ inertia }}
     </body>
 </html>

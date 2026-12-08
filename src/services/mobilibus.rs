@@ -15,11 +15,25 @@ const ENDPOINT: &str = "https://mobilibus.com/api/departures";
 const STOPS_ENDPOINT: &str = "https://mobilibus.com/api/stops";
 const TRIP_DETAILS_ENDPOINT: &str = "https://mobilibus.com/api/trip-details";
 
-/// Map tiles (zoom 14 indices) covering Florianópolis, scanned to find a stop by its code.
+/// Map tiles (zoom 14 indices) around the city centre, scanned to find a stop by its code.
 const TILE_COLUMNS: std::ops::RangeInclusive<u32> = 5978..=5981;
 const TILE_ROWS: std::ops::RangeInclusive<u32> = 9497..=9500;
+/// Tiles around Florianópolis anyone may ask for, so the map can't be used to crawl the whole source.
+const CITY_COLUMNS: std::ops::RangeInclusive<u32> = 5975..=5995;
+const CITY_ROWS: std::ops::RangeInclusive<u32> = 9485..=9515;
+
+/// A zoom 14 map tile as `(column, row)`.
+pub type Tile = (u32, u32);
+
+pub fn in_city((column, row): Tile) -> bool {
+    CITY_COLUMNS.contains(&column) && CITY_ROWS.contains(&row)
+}
 /// The API wants the map zoom, while the tile indices are computed two zoom levels lower.
 const MAP_ZOOM: u32 = 16;
+
+const REUSE_SECONDS: i64 = 30;
+/// When the passenger asks for fresh data. The source's CDN keeps its answers for about this long.
+const FRESH_REUSE_SECONDS: i64 = 15;
 
 /// A stop found on the map by its public code.
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -107,11 +121,14 @@ pub struct TripVehicle {
 #[derive(Clone)]
 pub struct Mobilibus {
     http: Client,
+    /// How old an answer may be and still be reused.
+    reuse_seconds: i64,
 }
 
 /// A successful query kept for 30 seconds so others can reuse it instead of calling the source.
 #[derive(Serialize, Deserialize)]
 struct RecentQuery {
+    fetched_at: Timestamp,
     request_id: i64,
     trigger: Trigger,
     departures: Vec<Departure>,
@@ -120,6 +137,7 @@ struct RecentQuery {
 /// What the source last said about a trip, which is nothing when it failed.
 #[derive(Serialize, Deserialize)]
 struct RecentTripDetails {
+    fetched_at: Timestamp,
     details: Option<TripDetails>,
 }
 
@@ -129,14 +147,29 @@ impl Mobilibus {
             http: Client::new()
                 .timeout(10.seconds())
                 .user_agent(concat!("BusTrack/", env!("CARGO_PKG_VERSION"))),
+            reuse_seconds: REUSE_SECONDS,
         }
     }
 
-    /// Departures for the stop, reusing a successful query made in the last 30 seconds.
+    /// For a refresh the passenger asked for: only very recent answers are reused.
+    pub fn fresh(&self) -> Self {
+        Self {
+            reuse_seconds: FRESH_REUSE_SECONDS,
+            ..self.clone()
+        }
+    }
+
+    fn reuses(&self, fetched_at: Timestamp) -> bool {
+        fetched_at.diff_in_seconds(&laravel::now().timestamp()) < self.reuse_seconds
+    }
+
+    /// Departures for the stop, reusing a recent successful query.
     /// When the source fails the failure is recorded and the list comes back empty.
     pub async fn departures(&self, stop: &Stop, trigger: Trigger) -> laravel::Result<Vec<Departure>> {
         let key = format!("departures:{}", stop.id);
-        if let Some(recent) = cache::get::<RecentQuery>(&key).await? {
+        if let Some(recent) = cache::get::<RecentQuery>(&key).await?
+            && self.reuses(recent.fetched_at)
+        {
             // The automatic history must not depend on whether the page happened to be open.
             if trigger == Trigger::Automatic && recent.trigger != Trigger::Automatic {
                 let observation = Observation {
@@ -171,19 +204,22 @@ impl Mobilibus {
         };
         record_predictions(&observation, &departures).await?;
         let recent = RecentQuery {
+            fetched_at: laravel::now().timestamp(),
             request_id: request.id,
             trigger,
             departures,
         };
-        cache::put(&key, &recent, 30.seconds()).await?;
+        cache::put(&key, &recent, REUSE_SECONDS.seconds()).await?;
 
         Ok(recent.departures)
     }
 
-    /// Details of a trip, reusing the last answer for 30 seconds, a failure included; `None` when the source failed.
+    /// Details of a trip, reusing a recent answer, a failure included; `None` when the source failed.
     pub async fn trip_details(&self, project_id: i32, trip_id: i64) -> laravel::Result<Option<TripDetails>> {
         let key = format!("trip-details:{project_id}:{trip_id}");
-        if let Some(recent) = cache::get::<RecentTripDetails>(&key).await? {
+        if let Some(recent) = cache::get::<RecentTripDetails>(&key).await?
+            && self.reuses(recent.fetched_at)
+        {
             return Ok(recent.details);
         }
 
@@ -192,9 +228,10 @@ impl Mobilibus {
             .call::<WireTripDetails>(None, Trigger::Adhoc, TRIP_DETAILS_ENDPOINT, query)
             .await?;
         let recent = RecentTripDetails {
+            fetched_at: laravel::now().timestamp(),
             details: wire.map(WireTripDetails::into_details),
         };
-        cache::put(&key, &recent, 30.seconds()).await?;
+        cache::put(&key, &recent, REUSE_SECONDS.seconds()).await?;
 
         Ok(recent.details)
     }
@@ -212,28 +249,52 @@ impl Mobilibus {
         board.map(departures_from).transpose()
     }
 
-    /// The API has no lookup by code, so scan the map tiles around the city until the stop shows up.
-    pub async fn find_stop(&self, project_id: i32, code: &str) -> laravel::Result<Lookup> {
-        for column in TILE_COLUMNS {
-            for row in TILE_ROWS {
-                let query = [
-                    ("project_id", project_id.to_string()),
-                    ("tile", format!("{column},{row},{MAP_ZOOM}")),
-                ];
-                let (_, stops) = self
-                    .call::<Vec<FoundStop>>(None, Trigger::Adhoc, STOPS_ENDPOINT, query)
-                    .await?;
-                let Some(stops) = stops else {
-                    return Ok(Lookup::Unavailable);
-                };
+    /// The stops on one zoom 14 map tile, kept for a day; `None` when the source failed.
+    pub async fn tile_stops(&self, project_id: i32, column: u32, row: u32) -> laravel::Result<Option<Vec<FoundStop>>> {
+        let key = format!("stop-tile:{project_id}:{column}:{row}");
+        if let Some(stops) = cache::get::<Vec<FoundStop>>(&key).await? {
+            return Ok(Some(stops));
+        }
 
-                if let Some(stop) = stops.into_iter().find(|stop| stop.code.as_deref() == Some(code)) {
-                    return Ok(Lookup::Found(FoundStop {
-                        name: stop.name.trim().to_owned(),
-                        address: stop.address.trim().to_owned(),
-                        ..stop
-                    }));
-                }
+        let query = [
+            ("project_id", project_id.to_string()),
+            ("tile", format!("{column},{row},{MAP_ZOOM}")),
+        ];
+        let (_, stops) = self
+            .call::<Vec<FoundStop>>(None, Trigger::Adhoc, STOPS_ENDPOINT, query)
+            .await?;
+        let Some(stops) = stops else {
+            return Ok(None);
+        };
+
+        let stops: Vec<FoundStop> = stops
+            .into_iter()
+            .filter(|stop| stop.code.is_some())
+            .map(|stop| FoundStop {
+                name: stop.name.trim().to_owned(),
+                address: stop.address.trim().to_owned(),
+                ..stop
+            })
+            .collect();
+        // Stops seldom move.
+        cache::put(&key, &stops, 1.day()).await?;
+
+        Ok(Some(stops))
+    }
+
+    /// The API has no lookup by code, so scan the map tiles until the stop shows up,
+    /// starting with the tile the stop was picked on, when there is one.
+    pub async fn find_stop(&self, project_id: i32, code: &str, hint: Option<Tile>) -> laravel::Result<Lookup> {
+        let around_centre = TILE_COLUMNS.flat_map(|column| TILE_ROWS.map(move |row| (column, row)));
+        let tiles = hint.filter(|&tile| in_city(tile)).into_iter().chain(around_centre);
+
+        for (column, row) in tiles {
+            let Some(stops) = self.tile_stops(project_id, column, row).await? else {
+                return Ok(Lookup::Unavailable);
+            };
+
+            if let Some(stop) = stops.into_iter().find(|stop| stop.code.as_deref() == Some(code)) {
+                return Ok(Lookup::Found(stop));
             }
         }
 
@@ -250,8 +311,14 @@ impl Mobilibus {
     ) -> laravel::Result<(SourceRequest, Option<T>)> {
         let started_at = laravel::now().timestamp();
         let clock = Instant::now();
-        let result: Result<T, client::Error> =
-            async { self.http.get(endpoint).query(query).ensure_successful().await?.json() }.await;
+        let result: Result<T, client::Error> = async {
+            self.http
+                .get(url_of(endpoint, &query))
+                .ensure_successful()
+                .await?
+                .json()
+        }
+        .await;
         let duration_ms = clock.elapsed().as_millis() as i64;
 
         let (outcome, failure_reason, http_status, trips_count) = match &result {
@@ -304,6 +371,12 @@ impl Answer for Board {
     fn trips_count(&self) -> Option<i32> {
         Some(self.trips.iter().map(|trip| trip.departures.len() as i32).sum())
     }
+}
+
+/// Built by hand because the source rejects a percent-encoded comma in `tile`; every value is digits and commas.
+fn url_of(endpoint: &str, query: &[(&str, String)]) -> String {
+    let pairs: Vec<String> = query.iter().map(|(name, value)| format!("{name}={value}")).collect();
+    format!("{endpoint}?{}", pairs.join("&"))
 }
 
 fn board_query(project_id: i32, source_stop_id: i64) -> [(&'static str, String); 2] {

@@ -1,4 +1,4 @@
-# Everything: `docker compose up -d --build`. Only the database: `docker compose up -d postgres`.
+# Production: `docker compose -f compose.yaml up -d --build --remove-orphans`. Development: see compose.dev.yaml.
 # Settings come from `.env`; the values under `environment` win over it inside the containers.
 
 x-app: &app

@@ -9,7 +9,7 @@ export default function SlotsTable({ slots }: { slots: Slot[] }) {
     return (
         <section className="flex flex-col gap-2">
             <h2 className="text-base font-semibold">Por faixa de 15 minutos</h2>
-            <div className="overflow-x-auto rounded-lg bg-white shadow-sm">
+            <div className="overflow-x-auto rounded-xl bg-white shadow-sm">
                 <table className="w-full min-w-max text-sm">
                     <caption className="sr-only">Atraso por linha e faixa do horário de tabela</caption>
                     <thead>

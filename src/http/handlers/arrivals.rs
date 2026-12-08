@@ -57,8 +57,21 @@ pub struct MapQuery {
     trip: Option<String>,
 }
 
-pub async fn index(mobilibus: Inject<Mobilibus>, Query(query): Query<MapQuery>) -> laravel::Result<Page> {
+/// Sent by the page's refresh button. A header, so it does not stick to the URL the polling reloads.
+const FRESH_HEADER: &str = "x-fresh";
+
+pub async fn index(
+    mobilibus: Inject<Mobilibus>,
+    Query(query): Query<MapQuery>,
+    request: Request,
+) -> laravel::Result<Page> {
+    let mobilibus = match request.header(FRESH_HEADER) {
+        Some(_) => mobilibus.fresh(),
+        None => (*mobilibus).clone(),
+    };
     let now = laravel::now().timestamp();
+    // Every visit, polling included, keeps the delays being recorded for a while.
+    Stop::keep_collecting(now).await?;
     let mut stops = Vec::new();
     let mut listed_all = Vec::new();
 
@@ -98,15 +111,14 @@ pub async fn index(mobilibus: Inject<Mobilibus>, Query(query): Query<MapQuery>) 
         });
     }
 
-    let chosen = trip_map::choose(listed_all, query.trip.as_deref());
-    let mobilibus = (*mobilibus).clone();
+    let chosen = trip_map::choose(listed_all.clone(), query.trip.as_deref());
 
     Ok(inertia::render(
         "Arrivals/Index",
         props! {
             stops,
             map => inertia::lazy(async move || match chosen {
-                Some(item) => Ok(Some(trip_map::load(&mobilibus, item, now).await?)),
+                Some(item) => Ok(Some(trip_map::load(&mobilibus, item, &listed_all, now).await?)),
                 None => Ok::<_, laravel::Error>(None),
             }),
         },

@@ -3,7 +3,7 @@ mod inspire;
 use laravel::schedule::{self, Schedule};
 
 use crate::models::{Passage, Stop, Trigger};
-use crate::services::mobilibus::{Mobilibus, TIMEZONE};
+use crate::services::mobilibus::Mobilibus;
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
@@ -14,13 +14,13 @@ fn schedule(schedule: &mut Schedule) {
         .every_minute();
 }
 
-/// Fetches departures for every stop whose collection window is open right now.
+/// Fetches departures for every stop still collecting after the last visit to the arrivals page.
 pub async fn collect_departures() -> laravel::Result<()> {
-    let local = laravel::now().in_tz(TIMEZONE)?;
+    let now = laravel::now().timestamp();
     let mobilibus = laravel::resolve::<Mobilibus>().await?;
 
     for stop in Stop::query().order_by(Stop::id.asc()).get().await? {
-        if !stop.collects_at(&local) {
+        if !stop.collects_at(now) {
             continue;
         }
         if let Err(error) = mobilibus.departures(&stop, Trigger::Automatic).await {

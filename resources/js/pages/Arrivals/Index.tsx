@@ -1,8 +1,10 @@
-import { Head, router, usePoll } from '@inertiajs/react';
+import { router, usePoll } from '@inertiajs/react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 
-import NavLink from '../../components/NavLink';
-import type { DepartureStatus, TripMap } from '../../types';
+import Page from '../../components/Page';
+import RowMenu from '../../components/RowMenu';
+import { empty, list, meta, notice, row } from '../../components/styles';
+import { busColors, type DepartureStatus, type TripMap } from '../../types';
 
 const LiveMap = lazy(() => import('../../components/TripMap'));
 
@@ -36,10 +38,29 @@ interface Props {
     map: TripMap | null;
 }
 
+const statuses: Record<DepartureStatus, { label: string; notice: string; dot: string }> = {
+    live: { label: 'ao vivo', notice: 'posição do ônibus indisponível', dot: 'bg-emerald-500' },
+    assigned: { label: 'ônibus definido', notice: 'ônibus ainda não iniciou esta viagem', dot: 'bg-sky-400' },
+    scheduled: { label: 'horário de tabela', notice: 'sem posição: horário de tabela', dot: 'bg-zinc-300' },
+};
+
+const clock = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+
 export default function Index({ stops, map }: Props) {
     const selected = map?.tripFeedId;
+    const colors = busColors(map?.buses ?? []);
+    const [refreshing, setRefreshing] = useState(false);
 
     usePoll(30_000, { only: ['stops', 'map'], data: selected ? { trip: selected } : {} }, { keepAlive: true });
+
+    const refresh = () =>
+        router.reload({
+            only: ['stops', 'map'],
+            data: selected ? { trip: selected } : {},
+            headers: { 'X-Fresh': '1' },
+            onStart: () => setRefreshing(true),
+            onFinish: () => setRefreshing(false),
+        });
 
     const select = (tripFeedId: string) => {
         if (tripFeedId !== selected) {
@@ -48,42 +69,39 @@ export default function Index({ stops, map }: Props) {
     };
 
     return (
-        <>
-            <Head title="Chegadas" />
-            <main className="mx-auto min-h-screen max-w-md bg-zinc-50 px-4 py-6 text-zinc-900 md:max-w-5xl">
-                <div className="flex flex-col gap-6 md:grid md:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] md:items-start">
-                    <header className="md:col-span-2">
-                        <h1 className="text-xl font-semibold">Chegadas</h1>
-                    </header>
+        <Page
+            title="Chegadas"
+            aside={
+                <button
+                    type="button"
+                    onClick={refresh}
+                    disabled={refreshing}
+                    aria-label="Atualizar"
+                    className="flex size-11 items-center justify-center rounded-full border border-zinc-300 text-zinc-600"
+                >
+                    <svg
+                        aria-hidden
+                        viewBox="0 0 24 24"
+                        className={`size-5 fill-none stroke-current ${refreshing ? 'animate-spin' : ''}`}
+                        strokeWidth={2}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                    >
+                        <path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" />
+                    </svg>
+                </button>
+            }
+        >
+            <div className="flex flex-col gap-6">
+                {map && <MapPanel map={map} />}
 
-                    {map && (
-                        <div className="sticky top-0 z-10 -mx-4 bg-zinc-50 px-4 py-2 md:top-4 md:order-2 md:mx-0 md:self-start md:p-0">
-                            <MapPanel map={map} />
-                        </div>
-                    )}
-
-                    <div className="flex flex-col gap-6 md:order-1">
-                        {stops.map((stop) => (
-                            <StopBoard key={stop.id} stop={stop} selected={selected} onSelect={select} />
-                        ))}
-
-                        <nav className="flex flex-wrap gap-x-2">
-                            <NavLink href="/passages">Passagens manuais</NavLink>
-                            <NavLink href="/source-requests">Consultas à fonte</NavLink>
-                            <NavLink href="/delays">Atrasos</NavLink>
-                        </nav>
-                    </div>
-                </div>
-            </main>
-        </>
+                {stops.map((stop) => (
+                    <StopBoard key={stop.id} stop={stop} selected={selected} colors={colors} onSelect={select} />
+                ))}
+            </div>
+        </Page>
     );
 }
-
-const statuses: Record<DepartureStatus, { label: string; notice: string; weight: string }> = {
-    live: { label: 'ao vivo', notice: 'posição do ônibus indisponível', weight: 'font-medium' },
-    assigned: { label: 'ônibus definido', notice: 'ônibus ainda não iniciou esta viagem', weight: 'font-normal' },
-    scheduled: { label: 'horário de tabela', notice: 'sem posição: horário de tabela', weight: 'font-normal' },
-};
 
 function MapPanel({ map }: { map: TripMap }) {
     const [mounted, setMounted] = useState(false);
@@ -93,7 +111,7 @@ function MapPanel({ map }: { map: TripMap }) {
 
     if (map.failed) {
         return (
-            <p role="alert" className="rounded-lg bg-amber-100 p-3 text-sm text-amber-900">
+            <p role="alert" className={notice}>
                 Não foi possível carregar o mapa desta viagem.
             </p>
         );
@@ -101,7 +119,7 @@ function MapPanel({ map }: { map: TripMap }) {
 
     return (
         <div className="flex flex-col gap-2">
-            <div className="h-56 overflow-hidden rounded-lg bg-zinc-200 shadow-sm md:h-[28rem]">
+            <div className="isolate aspect-square overflow-hidden rounded-xl bg-zinc-200 shadow-sm">
                 {mounted && (
                     <Suspense fallback={null}>
                         <LiveMap map={map} />
@@ -116,10 +134,12 @@ function MapPanel({ map }: { map: TripMap }) {
 function StopBoard({
     stop,
     selected,
+    colors,
     onSelect,
 }: {
     stop: StopArrivals;
     selected: string | undefined;
+    colors: Record<string, string>;
     onSelect: (tripFeedId: string) => void;
 }) {
     const hide = (routeShortName: string) =>
@@ -132,148 +152,127 @@ function StopBoard({
         router.post(`/stops/${stop.id}/passages`, { trip_feed_id: tripFeedId }, { preserveScroll: true });
 
     return (
-        <section className="flex flex-col gap-3">
-            <div>
-                <h2 className="break-words font-medium">{stop.name}</h2>
-                <p className="break-words text-sm text-zinc-500">
-                    Ponto {stop.code} · sentido {stop.destination}
-                </p>
-                {stop.updatedAt && <UpdatedAgo updatedAt={stop.updatedAt} />}
+        <section className="flex flex-col gap-2">
+            <div className="flex items-baseline justify-between gap-3">
+                <h2 className="truncate font-medium">{stop.name}</h2>
+                <span className={`shrink-0 ${meta}`}>
+                    #{stop.code} · sentido {stop.destination}
+                    {stop.updatedAt && <UpdatedAgo updatedAt={stop.updatedAt} />}
+                </span>
             </div>
 
             {stop.sourceFailure && (
-                <p role="alert" className="rounded-lg bg-amber-100 p-3 text-sm text-amber-900">
+                <p role="alert" className={notice}>
                     SIM sem dados{stop.sourceFailure.lastSuccessAt && ` desde ${stop.sourceFailure.lastSuccessAt}`}
                 </p>
             )}
 
             {stop.arrivals.length === 0 ? (
-                <p className="rounded-lg bg-white p-4 text-sm text-zinc-500 shadow-sm">Nenhum ônibus previsto.</p>
+                <p className={empty}>Nenhum ônibus previsto.</p>
             ) : (
-                <ol className="flex flex-col gap-2">
+                <ol className={list}>
                     {stop.arrivals.map((arrival, index) => (
-                        <li key={arrival.tripFeedId}>
-                            <ArrivalCard
-                                arrival={arrival}
-                                highlighted={index === 0}
-                                selected={arrival.tripFeedId === selected}
-                                onSelect={() => onSelect(arrival.tripFeedId)}
-                                onHide={() => hide(arrival.routeShortName)}
-                                onPassed={() => passed(arrival.tripFeedId)}
-                            />
-                        </li>
+                        <ArrivalRow
+                            key={arrival.tripFeedId}
+                            arrival={arrival}
+                            next={index === 0}
+                            selected={arrival.tripFeedId === selected}
+                            busColor={colors[arrival.tripFeedId]}
+                            onSelect={() => onSelect(arrival.tripFeedId)}
+                            onHide={() => hide(arrival.routeShortName)}
+                            onPassed={() => passed(arrival.tripFeedId)}
+                        />
                     ))}
                 </ol>
             )}
 
             {stop.hiddenRoutes.length > 0 && (
-                <details className="rounded-lg bg-white p-4 text-sm shadow-sm">
-                    <summary className="flex min-h-11 cursor-pointer items-center text-zinc-500">
-                        Linhas escondidas ({stop.hiddenRoutes.length})
-                    </summary>
-                    <ul className="mt-3 flex flex-col gap-2">
-                        {stop.hiddenRoutes.map((route) => (
-                            <li key={route.id} className="flex items-center justify-between gap-4">
-                                <span className="font-medium">{route.routeShortName}</span>
-                                <button
-                                    type="button"
-                                    onClick={() => show(route.id)}
-                                    className="min-h-11 rounded-md border border-zinc-300 px-3 text-zinc-700 hover:bg-zinc-100"
-                                >
-                                    Mostrar
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
-                </details>
+                <div className={`flex flex-wrap items-center gap-1 ${meta}`}>
+                    Escondidas:
+                    {stop.hiddenRoutes.map((route) => (
+                        <button
+                            key={route.id}
+                            type="button"
+                            onClick={() => show(route.id)}
+                            aria-label={`Mostrar linha ${route.routeShortName}`}
+                            className="min-h-9 rounded-full border border-zinc-200 bg-white px-3 text-sm text-zinc-600 hover:border-zinc-400"
+                        >
+                            {route.routeShortName} ↺
+                        </button>
+                    ))}
+                </div>
             )}
         </section>
     );
 }
 
-const tones = {
-    highlighted: {
-        card: 'bg-emerald-600 text-white',
-        route: 'text-3xl font-bold',
-        routeName: 'text-emerald-50',
-        minutes: 'text-4xl font-bold',
-        action: 'text-emerald-50',
-        live: 'bg-white text-emerald-700',
-        assigned: 'bg-emerald-700 text-emerald-100 ring-1 ring-emerald-200',
-        scheduled: 'bg-emerald-700 text-white',
-    },
-    regular: {
-        card: 'bg-white',
-        route: 'text-lg font-semibold',
-        routeName: 'text-zinc-500',
-        minutes: 'text-xl font-semibold',
-        action: 'text-zinc-500',
-        live: 'bg-emerald-100 text-emerald-800',
-        assigned: 'border border-zinc-300 bg-white text-zinc-500',
-        scheduled: 'bg-zinc-100 text-zinc-600',
-    },
-};
-
-function ArrivalCard({
+function ArrivalRow({
     arrival,
-    highlighted = false,
+    next,
     selected,
+    busColor,
     onSelect,
     onHide,
     onPassed,
 }: {
     arrival: Arrival;
-    highlighted?: boolean;
+    next: boolean;
     selected: boolean;
+    /** Color of the arrival's bus on the map, when it is there. */
+    busColor: string | undefined;
     onSelect: () => void;
     onHide: () => void;
     onPassed: () => void;
 }) {
-    const tone = tones[highlighted ? 'highlighted' : 'regular'];
     const status = statuses[arrival.status];
-    const actions = [
-        { label: 'Esconder linha', onClick: onHide },
-        { label: 'Passou agora', onClick: onPassed },
-    ];
 
     return (
-        <article
-            role="button"
-            tabIndex={0}
-            aria-pressed={selected}
-            onClick={onSelect}
-            onKeyDown={(event) => {
-                if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
-                    event.preventDefault();
-                    onSelect();
-                }
-            }}
-            className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg p-4 shadow-sm ${tone.card} ${selected ? 'ring-4 ring-sky-500' : ''}`}
+        <li
+            className={`flex items-center border-l-4 ${row} ${next ? 'border-l-emerald-500' : 'border-l-transparent'} ${
+                selected ? 'bg-sky-50' : ''
+            }`}
         >
-            <div className="min-w-0 flex-1">
-                <p className={`break-words ${tone.route}`}>{arrival.routeShortName}</p>
-                <p className={`break-words text-sm ${tone.routeName}`}>{arrival.routeLongName}</p>
-            </div>
-            <div className="flex shrink-0 flex-col items-end">
-                <p className={tone.minutes}>{arrival.minutes} min</p>
-                <span className={`rounded-full px-2 py-0.5 text-sm ${status.weight} ${tone[arrival.status]}`}>
-                    {status.label}
+            <button
+                type="button"
+                onClick={onSelect}
+                aria-pressed={selected}
+                className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 pl-3 text-left"
+            >
+                <span className={`w-14 shrink-0 break-words font-bold ${next ? 'text-2xl' : 'text-lg'}`}>
+                    {arrival.routeShortName}
                 </span>
-                {actions.map(({ label, onClick }) => (
-                    <button
-                        key={label}
-                        type="button"
-                        onClick={(event) => {
-                            event.stopPropagation();
-                            onClick();
-                        }}
-                        className={`min-h-11 px-2 text-sm underline ${tone.action}`}
-                    >
-                        {label}
-                    </button>
-                ))}
-            </div>
-        </article>
+                <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm text-zinc-600">{arrival.routeLongName}</span>
+                    <span className="flex items-center gap-1 text-xs text-zinc-500">
+                        <i
+                            aria-hidden
+                            className={`shrink-0 rounded-full ${busColor ? 'size-3' : `size-2 ${status.dot}`}`}
+                            style={busColor ? { backgroundColor: busColor } : undefined}
+                        />
+                        {status.label} · {clock.format(new Date(arrival.expectedAt))}
+                    </span>
+                </span>
+                <span
+                    className={`shrink-0 text-right font-bold tabular-nums ${next ? 'text-3xl text-emerald-700' : 'text-xl'}`}
+                >
+                    {arrival.minutes <= 0 ? (
+                        'agora'
+                    ) : (
+                        <>
+                            {arrival.minutes}
+                            <span className="text-sm font-medium"> min</span>
+                        </>
+                    )}
+                </span>
+            </button>
+            <RowMenu
+                label={`Ações da linha ${arrival.routeShortName}`}
+                actions={[
+                    { label: 'Passou agora', onClick: onPassed },
+                    { label: `Esconder linha ${arrival.routeShortName}`, onClick: onHide },
+                ]}
+            />
+        </li>
     );
 }
 
@@ -293,5 +292,5 @@ function UpdatedAgo({ updatedAt }: { updatedAt: string }) {
 
     const seconds = Math.max(0, Math.round((now - Date.parse(updatedAt)) / 1_000));
 
-    return <p className="text-sm text-zinc-500">atualizado há {seconds} s</p>;
+    return <> · há {seconds} s</>;
 }

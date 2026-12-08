@@ -4,6 +4,7 @@ use serde::Serialize;
 use crate::services::mobilibus::{Departure, DepartureStatus, Mobilibus, TripDetails};
 
 /// A list item the map may show, with the stop it belongs to.
+#[derive(Clone)]
 pub struct ListedDeparture {
     pub project_id: i32,
     pub source_stop_id: i64,
@@ -25,6 +26,8 @@ pub struct TripMap {
     stop: Option<Coordinates>,
     /// Absent unless the trip is live, or when the source does not list the vehicle.
     bus: Option<Bus>,
+    /// The live buses due first, soonest first, plus the selected one when it is live and due later.
+    buses: Vec<Bus>,
 }
 
 #[derive(Serialize)]
@@ -36,12 +39,16 @@ struct Coordinates {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Bus {
+    trip_feed_id: String,
+    route_short_name: String,
     vehicle_id: String,
     lat: f64,
     lng: f64,
     heading: i32,
     position_at: Timestamp,
     age_seconds: i64,
+    /// `[lat, lng]` points of the route still ahead of the bus, from its position to the stop.
+    path: Vec<[f64; 2]>,
 }
 
 /// The requested item, else the first live one, else the first.
@@ -58,7 +65,13 @@ pub fn choose(listed: Vec<ListedDeparture>, requested: Option<&str>) -> Option<L
     listed.into_iter().nth(position)
 }
 
-pub async fn load(mobilibus: &Mobilibus, item: ListedDeparture, now: Timestamp) -> laravel::Result<TripMap> {
+pub async fn load(
+    mobilibus: &Mobilibus,
+    item: ListedDeparture,
+    listed: &[ListedDeparture],
+    now: Timestamp,
+) -> laravel::Result<TripMap> {
+    let buses = live_buses(mobilibus, listed, &item.departure.trip_feed_id, now).await?;
     let ListedDeparture {
         project_id,
         source_stop_id,
@@ -76,12 +89,14 @@ pub async fn load(mobilibus: &Mobilibus, item: ListedDeparture, now: Timestamp) 
             path: Vec::new(),
             stop: None,
             bus: None,
+            buses,
         });
     };
 
     Ok(TripMap {
         stop: stop_position(&details, source_stop_id),
         bus: bus_of(&details, &departure, now),
+        buses,
         path: details.path,
         failed: false,
         trip_feed_id: departure.trip_feed_id,
@@ -101,6 +116,48 @@ fn stop_position(details: &TripDetails, source_stop_id: i64) -> Option<Coordinat
         })
 }
 
+/// How many live buses the map shows, besides the selected one.
+const MAP_BUSES: usize = 3;
+
+/// The live buses due first, soonest first, and the selected one wherever it is due; a trip listed at two stops
+/// counts once, and one the source cannot place gives way to the next.
+async fn live_buses(
+    mobilibus: &Mobilibus,
+    listed: &[ListedDeparture],
+    selected: &str,
+    now: Timestamp,
+) -> laravel::Result<Vec<Bus>> {
+    let mut live: Vec<&ListedDeparture> = listed
+        .iter()
+        .filter(|item| item.departure.status() == DepartureStatus::Live)
+        .collect();
+    live.sort_by_key(|item| item.departure.expected_at);
+    let mut buses: Vec<Bus> = Vec::new();
+
+    for item in live {
+        let departure = &item.departure;
+        let is_selected = departure.trip_feed_id == selected;
+        if (buses.len() >= MAP_BUSES && !is_selected)
+            || buses.iter().any(|bus| bus.trip_feed_id == departure.trip_feed_id)
+        {
+            continue;
+        }
+        let Some(details) = mobilibus.trip_details(item.project_id, departure.trip_id).await? else {
+            continue;
+        };
+        buses.extend(bus_of(&details, departure, now).map(|mut bus| {
+            bus.path = path_ahead(
+                &details.path,
+                [bus.lat, bus.lng],
+                stop_position(&details, item.source_stop_id),
+            );
+            bus
+        }));
+    }
+
+    Ok(buses)
+}
+
 fn bus_of(details: &TripDetails, departure: &Departure, now: Timestamp) -> Option<Bus> {
     if departure.status() != DepartureStatus::Live {
         return None;
@@ -112,11 +169,33 @@ fn bus_of(details: &TripDetails, departure: &Departure, now: Timestamp) -> Optio
         .find(|vehicle| vehicle.vehicle_id == vehicle_id)?;
 
     Some(Bus {
+        trip_feed_id: departure.trip_feed_id.clone(),
+        route_short_name: departure.route_short_name.clone(),
         vehicle_id: vehicle.vehicle_id.clone(),
         lat: vehicle.lat,
         lng: vehicle.lng,
         heading: vehicle.heading,
         position_at: vehicle.position_at,
         age_seconds: vehicle.position_at.diff_in_seconds(&now).max(0),
+        path: Vec::new(),
     })
+}
+
+/// The route from the point nearest the bus to the point nearest the stop after it, or to its end without a stop.
+fn path_ahead(path: &[[f64; 2]], bus: [f64; 2], stop: Option<Coordinates>) -> Vec<[f64; 2]> {
+    let Some(from) = nearest(path, bus) else {
+        return Vec::new();
+    };
+    let ahead = &path[from..];
+    let to = stop
+        .and_then(|stop| nearest(ahead, [stop.lat, stop.lng]))
+        .unwrap_or(ahead.len() - 1);
+
+    std::iter::once(bus).chain(ahead[..=to].iter().copied()).collect()
+}
+
+fn nearest(path: &[[f64; 2]], point: [f64; 2]) -> Option<usize> {
+    let distance = |[lat, lng]: [f64; 2]| (lat - point[0]).powi(2) + (lng - point[1]).powi(2);
+
+    (0..path.len()).min_by(|&a, &b| distance(path[a]).total_cmp(&distance(path[b])))
 }

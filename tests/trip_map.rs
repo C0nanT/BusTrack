@@ -266,3 +266,119 @@ async fn the_map_can_be_reloaded_alone(app: Application) {
         .equals("map.bus.ageSeconds", 61)
         .missing("stops");
 }
+
+#[laravel::test]
+async fn the_map_brings_every_live_bus_of_the_list(app: Application) {
+    app.seed(seeders::initial_stop).await;
+    let mut second = live(SCHEDULED_TRIP, "10:07:00", false, "09:34:50", 5);
+    second["vehicleId"] = json!("34421");
+    let board = board(vec![
+        live(LIVE_TRIP, "09:40:00", false, "09:34:44", 19),
+        assigned(ASSIGNED_TRIP, "09:50:00", "4416"),
+        second,
+    ]);
+    let mut details = trip_details_with_live_bus();
+    details["vehicles"][1]["positionTime"] = json!("2026-12-07T09:34:50.000Z");
+    let _http = client::fake()
+        .with("mobilibus.com/api/departures*", board)
+        .with("mobilibus.com/api/trip-details*", details);
+    app.travel_to(monday("09:35:06"));
+
+    app.get(format!("/?trip={ASSIGNED_TRIP}"))
+        .await
+        .assert_inertia()
+        .equals("map.tripFeedId", ASSIGNED_TRIP)
+        .equals("map.bus", Value::Null)
+        .has_count("map.buses", 2)
+        .equals("map.buses.0.tripFeedId", LIVE_TRIP)
+        .equals("map.buses.0.routeShortName", "670")
+        .equals("map.buses.0.vehicleId", "23340")
+        .equals("map.buses.1.tripFeedId", SCHEDULED_TRIP)
+        .equals("map.buses.1.vehicleId", "34421")
+        .equals("map.buses.1.ageSeconds", 16);
+}
+
+#[laravel::test]
+async fn each_live_bus_brings_the_route_ahead_of_it_up_to_the_stop(app: Application) {
+    app.seed(seeders::initial_stop).await;
+    let mut details = trip_details_with_live_bus();
+    // The route's 41st point, 123 points before the one nearest the stop.
+    details["vehicles"][0]["lat"] = json!(-27.58921);
+    details["vehicles"][0]["lng"] = json!(-48.59746);
+    let _http = client::fake()
+        .with("mobilibus.com/api/departures*", departures_920652())
+        .with("mobilibus.com/api/trip-details*", details);
+    app.travel_to(monday("09:35:06"));
+
+    app.get(format!("/?trip={LIVE_TRIP}"))
+        .await
+        .assert_inertia()
+        .has_count("map.buses.0.path", 125)
+        .equals("map.buses.0.path.0", json!([-27.58921, -48.59746]))
+        .equals("map.buses.0.path.124", json!([-27.59847, -48.57824]));
+}
+
+/// Live departures of four buses, listed out of order, with details that place each of them.
+fn four_live_buses() -> (Value, Value) {
+    let trips = [
+        ("d", "10:20:00", "4"),
+        ("a", "09:40:00", "1"),
+        ("c", "10:05:00", "3"),
+        ("b", "09:50:00", "2"),
+    ];
+    let mut details = trip_details_with_live_bus();
+    let vehicle = details["vehicles"][0].clone();
+    details["vehicles"] = trips
+        .iter()
+        .map(|(_, _, id)| {
+            let mut vehicle = vehicle.clone();
+            vehicle["vehicleId"] = json!(id);
+            vehicle
+        })
+        .collect();
+    let departures = trips
+        .iter()
+        .map(|(trip, time, id)| {
+            let mut departure = live(trip, time, false, "09:34:44", 19);
+            departure["vehicleId"] = json!(id);
+            departure
+        })
+        .collect();
+
+    (board(departures), details)
+}
+
+#[laravel::test]
+async fn the_map_shows_only_the_three_live_buses_due_first_soonest_first(app: Application) {
+    app.seed(seeders::initial_stop).await;
+    let (board, details) = four_live_buses();
+    let _http = client::fake()
+        .with("mobilibus.com/api/departures*", board)
+        .with("mobilibus.com/api/trip-details*", details);
+    app.travel_to(monday("09:35:06"));
+
+    app.get("/")
+        .await
+        .assert_inertia()
+        .has_count("map.buses", 3)
+        .equals("map.buses.0.tripFeedId", "a")
+        .equals("map.buses.1.tripFeedId", "b")
+        .equals("map.buses.2.tripFeedId", "c");
+}
+
+#[laravel::test]
+async fn a_selected_live_bus_due_later_joins_the_three_first(app: Application) {
+    app.seed(seeders::initial_stop).await;
+    let (board, details) = four_live_buses();
+    let _http = client::fake()
+        .with("mobilibus.com/api/departures*", board)
+        .with("mobilibus.com/api/trip-details*", details);
+    app.travel_to(monday("09:35:06"));
+
+    app.get("/?trip=d")
+        .await
+        .assert_inertia()
+        .has_count("map.buses", 4)
+        .equals("map.buses.2.tripFeedId", "c")
+        .equals("map.buses.3.tripFeedId", "d");
+}

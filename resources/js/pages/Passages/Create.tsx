@@ -1,4 +1,8 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
+
+import { FieldError } from '../../components/StopFields';
+import Page from '../../components/Page';
+import { card, field, label, primaryButton, secondaryLink } from '../../components/styles';
 
 interface Props {
     stops: { id: number; name: string; code: string }[];
@@ -15,24 +19,21 @@ export default function Create({ stops, today }: Props) {
     });
 
     return (
-        <>
-            <Head title="Lançar passagem" />
-            <main className="mx-auto flex min-h-screen max-w-md flex-col gap-4 bg-zinc-50 px-4 py-6 text-zinc-900">
-                <h1 className="text-xl font-semibold">Lançar passagem</h1>
-
-                <form
-                    className="flex flex-col gap-4"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        form.post('/passages');
-                    }}
-                >
-                    <label className="flex flex-col gap-1 text-sm">
+        <Page title="Lançar passagem">
+            <form
+                className="flex flex-col gap-4"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    form.post('/passages');
+                }}
+            >
+                <div className={`flex flex-col gap-4 p-4 ${card}`}>
+                    <label className={label}>
                         Ponto
                         <select
                             value={form.data.stop_id}
                             onChange={(event) => form.setData('stop_id', Number(event.target.value))}
-                            className="rounded-lg border border-zinc-300 bg-white p-3"
+                            className={field}
                         >
                             {stops.map((stop) => (
                                 <option key={stop.id} value={stop.id}>
@@ -40,68 +41,64 @@ export default function Create({ stops, today }: Props) {
                                 </option>
                             ))}
                         </select>
-                        {form.errors.stop_id && <span className="text-red-600">{form.errors.stop_id}</span>}
+                        <FieldError message={form.errors.stop_id} />
                     </label>
 
-                    <label className="flex flex-col gap-1 text-sm">
+                    <label className={label}>
                         Linha
                         <input
                             value={form.data.route_short_name}
                             onChange={(event) => form.setData('route_short_name', event.target.value)}
-                            className="rounded-lg border border-zinc-300 bg-white p-3"
+                            className={field}
                         />
-                        {form.errors.route_short_name && (
-                            <span className="text-red-600">{form.errors.route_short_name}</span>
-                        )}
+                        <FieldError message={form.errors.route_short_name} />
                     </label>
 
-                    <label className="flex flex-col gap-1 text-sm">
-                        Data
-                        <input
-                            type="date"
-                            value={form.data.date}
-                            onChange={(event) => form.setData('date', event.target.value)}
-                            className="rounded-lg border border-zinc-300 bg-white p-3"
-                        />
-                        {form.errors.date && <span className="text-red-600">{form.errors.date}</span>}
-                    </label>
+                    <div className="grid grid-cols-2 gap-3">
+                        <label className={label}>
+                            Data
+                            <input
+                                type="date"
+                                value={form.data.date}
+                                onChange={(event) => form.setData('date', event.target.value)}
+                                className={field}
+                            />
+                            <FieldError message={form.errors.date} />
+                        </label>
 
-                    <label className="flex flex-col gap-1 text-sm">
-                        Horário
-                        <input
-                            type="time"
-                            value={form.data.time}
-                            onChange={(event) => form.setData('time', event.target.value)}
-                            className="rounded-lg border border-zinc-300 bg-white p-3"
-                        />
-                        {form.errors.time && <span className="text-red-600">{form.errors.time}</span>}
-                    </label>
+                        <label className={label}>
+                            Horário
+                            <input
+                                type="time"
+                                value={form.data.time}
+                                onChange={(event) => form.setData('time', event.target.value)}
+                                className={field}
+                            />
+                            <FieldError message={form.errors.time} />
+                        </label>
+                    </div>
 
-                    <label className="flex flex-col gap-1 text-sm">
+                    <label className={label}>
                         Situação
                         <select
                             value={form.data.status}
                             onChange={(event) => form.setData('status', event.target.value)}
-                            className="rounded-lg border border-zinc-300 bg-white p-3"
+                            className={field}
                         >
                             <option value="passed">Passou</option>
                             <option value="not_passed">Não passou</option>
                         </select>
-                        {form.errors.status && <span className="text-red-600">{form.errors.status}</span>}
+                        <FieldError message={form.errors.status} />
                     </label>
+                </div>
 
-                    <button
-                        type="submit"
-                        disabled={form.processing}
-                        className="rounded-lg bg-emerald-600 p-3 font-medium text-white"
-                    >
-                        Salvar
-                    </button>
-                    <Link href="/passages" className="text-center text-sm text-zinc-500">
-                        Cancelar
-                    </Link>
-                </form>
-            </main>
-        </>
+                <button type="submit" disabled={form.processing} className={primaryButton}>
+                    Salvar
+                </button>
+                <Link href="/passages" className={secondaryLink}>
+                    Cancelar
+                </Link>
+            </form>
+        </Page>
     );
 }

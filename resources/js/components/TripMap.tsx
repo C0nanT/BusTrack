@@ -1,66 +1,19 @@
-import 'leaflet/dist/leaflet.css';
-import 'maplibre-gl/dist/maplibre-gl.css';
-
-import { maplibreGL } from '@maplibre/maplibre-gl-leaflet';
 import L from 'leaflet';
-import { setWorkerUrl } from 'maplibre-gl';
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { useEffect } from 'react';
-import { CircleMarker, MapContainer, Marker, Polyline, Tooltip, useMap } from 'react-leaflet';
+import { CircleMarker, MapContainer, Marker, Pane, Polyline, Tooltip, useMap } from 'react-leaflet';
 
-import type { TripMap as TripMapData } from '../types';
+import { busColors, type TripMap as TripMapData } from '../types';
+import VectorBasemap from './VectorBasemap';
 
 const DEFAULT_COLOR = '#2563eb';
-// Bundling breaks MapLibre's guess of where its worker file lives, so point it at the emitted asset.
-setWorkerUrl(workerUrl);
 
-const BASEMAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
-const BASEMAP_ATTRIBUTION =
-    '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
-
-const busIcon = (color: string, heading: number) =>
+const busIcon = (color: string, heading: number, size: number) =>
     L.divIcon({
         className: '',
-        iconSize: [28, 28],
-        iconAnchor: [14, 14],
-        html: `<svg width="28" height="28" viewBox="0 0 28 28" style="transform:rotate(${heading}deg)"><path d="M14 2 L24 25 L14 19 L4 25 Z" fill="${color}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>`,
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2],
+        html: `<svg width="${size}" height="${size}" viewBox="0 0 28 28" style="transform:rotate(${heading}deg)"><path d="M14 2 L24 25 L14 19 L4 25 Z" fill="${color}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>`,
     });
-
-function VectorBasemap() {
-    const leaflet = useMap();
-
-    useEffect(() => {
-        // Layer lives in Leaflet's tile pane, below the route and marker overlays.
-        const layer = maplibreGL({ style: BASEMAP_STYLE, attributionControl: false });
-
-        leaflet.attributionControl.addAttribution(BASEMAP_ATTRIBUTION);
-        // The MapLibre map only exists once the layer is on the Leaflet map.
-        layer.addTo(leaflet);
-        const gl = layer.getMaplibreMap();
-
-        // Keep only the road/water drawing: drop labels, POI icons and shields.
-        const hideSymbols = () => {
-            for (const { id, type } of gl.getStyle().layers) {
-                if (type === 'symbol') {
-                    gl.setLayoutProperty(id, 'visibility', 'none');
-                }
-            }
-        };
-
-        if (gl.isStyleLoaded()) {
-            hideSymbols();
-        } else {
-            gl.once('load', hideSymbols);
-        }
-
-        return () => {
-            leaflet.attributionControl.removeAttribution(BASEMAP_ATTRIBUTION);
-            layer.remove();
-        };
-    }, [leaflet]);
-
-    return null;
-}
 
 function FitTrip({ map }: { map: TripMapData }) {
     const leaflet = useMap();
@@ -73,8 +26,8 @@ function FitTrip({ map }: { map: TripMapData }) {
             points.push([map.stop.lat, map.stop.lng]);
         }
 
-        if (map.bus) {
-            points.push([map.bus.lat, map.bus.lng]);
+        for (const bus of map.buses) {
+            points.push([bus.lat, bus.lng]);
         }
 
         if (points.length > 0) {
@@ -88,25 +41,82 @@ function FitTrip({ map }: { map: TripMapData }) {
 
 export default function TripMap({ map }: { map: TripMapData }) {
     const color = map.color || DEFAULT_COLOR;
+    const colors = busColors(map.buses);
 
     return (
-        <MapContainer center={[-27.59, -48.55]} zoom={13} className="h-full w-full">
+        <MapContainer
+            center={[-27.59, -48.55]}
+            zoom={13}
+            // Gentler wheel: fractional zoom steps, and more scrolling per level than Leaflet's 60 px.
+            zoomSnap={0.25}
+            zoomDelta={0.5}
+            wheelPxPerZoomLevel={180}
+            className="h-full w-full"
+        >
             <VectorBasemap />
-            {map.path.length > 0 && <Polyline positions={map.path} pathOptions={{ color, weight: 6 }} />}
-            {map.stop && (
-                <CircleMarker
-                    center={[map.stop.lat, map.stop.lng]}
-                    radius={9}
-                    pathOptions={{ color: '#fff', weight: 3, fillColor: '#18181b', fillOpacity: 1 }}
+            {map.path.length > 0 && (
+                <Polyline
+                    positions={map.path}
+                    pathOptions={{ color, weight: 6, opacity: map.buses.length > 0 ? 0.3 : 1 }}
                 />
             )}
-            {map.bus && (
-                <Marker position={[map.bus.lat, map.bus.lng]} icon={busIcon(color, map.bus.heading)}>
-                    <Tooltip direction="top" offset={[0, -12]} permanent>
-                        há {map.bus.ageSeconds} s
-                    </Tooltip>
-                </Marker>
-            )}
+            {/* Longest first, so a nearer bus on the same route draws over the shared stretch. */}
+            {[...map.buses]
+                .filter((bus) => bus.tripFeedId !== map.tripFeedId)
+                .sort((a, b) => b.path.length - a.path.length)
+                .map(
+                    (bus) =>
+                        bus.path.length > 1 && (
+                            <Polyline
+                                key={bus.tripFeedId}
+                                positions={bus.path}
+                                pathOptions={{ color: colors[bus.tripFeedId], weight: 4 }}
+                            />
+                        ),
+                )}
+            {/* Own panes above the overlay pane (400) and below markers (600): the selected bus's path stays over
+                every other one whatever order they were drawn in, and the stop stays over it. */}
+            <Pane name="selected-path" style={{ zIndex: 450 }}>
+                {map.buses.map(
+                    (bus) =>
+                        bus.tripFeedId === map.tripFeedId &&
+                        bus.path.length > 1 && (
+                            <Polyline
+                                key={bus.tripFeedId}
+                                positions={bus.path}
+                                pathOptions={{ color: colors[bus.tripFeedId], weight: 7 }}
+                            />
+                        ),
+                )}
+            </Pane>
+            <Pane name="stop" style={{ zIndex: 460 }}>
+                {map.stop && (
+                    <CircleMarker
+                        center={[map.stop.lat, map.stop.lng]}
+                        radius={9}
+                        pathOptions={{ color: '#fff', weight: 3, fillColor: '#18181b', fillOpacity: 1 }}
+                    />
+                )}
+            </Pane>
+            {map.buses.map((bus) => {
+                const selected = bus.tripFeedId === map.tripFeedId;
+
+                return (
+                    <Marker
+                        key={bus.tripFeedId}
+                        position={[bus.lat, bus.lng]}
+                        icon={busIcon(colors[bus.tripFeedId], bus.heading, selected ? 34 : 26)}
+                        zIndexOffset={selected ? 1000 : 0}
+                    >
+                        <Tooltip direction="top" offset={[0, -12]} permanent>
+                            <span style={{ color: colors[bus.tripFeedId] }} className="font-bold">
+                                {bus.routeShortName}
+                            </span>{' '}
+                            · há {bus.ageSeconds} s
+                        </Tooltip>
+                    </Marker>
+                );
+            })}
             <FitTrip map={map} />
         </MapContainer>
     );

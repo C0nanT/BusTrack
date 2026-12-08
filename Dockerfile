@@ -8,6 +8,20 @@ RUN --mount=type=cache,target=/root/.npm npm ci
 COPY . .
 RUN npm run build
 
+# Toolchain only, for compose.dev.yaml: the source is mounted, never copied.
+FROM rust:1.100-bookworm AS dev
+COPY --from=assets /usr/local/bin/node /usr/local/bin/node
+COPY --from=assets /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
+ARG UID=1000
+ARG GID=1000
+# Named volumes copy the owner of these directories when first created.
+RUN mkdir -p /app/node_modules /app/target /usr/local/cargo/registry /usr/local/cargo/git /usr/local/cargo/build \
+    && chown -R "${UID}:${GID}" /app /usr/local/cargo
+ENV HOME=/tmp CARGO_BUILD_JOBS=8
+USER ${UID}:${GID}
+WORKDIR /app
+
 FROM rust:1.100-bookworm AS binary
 WORKDIR /app
 # Parallel rustc jobs. Keeps the desktop responsive during builds; raise with

@@ -1,6 +1,8 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 
-import CollectionFields from '../../components/CollectionFields';
+import StopFields from '../../components/StopFields';
+import Page from '../../components/Page';
+import { card, meta, primaryButton, secondaryLink } from '../../components/styles';
 import type { StopForm } from '../../types';
 
 interface Props {
@@ -10,47 +12,40 @@ interface Props {
 export default function Edit({ stop }: Props) {
     const form = useForm({
         destination: stop.destination,
-        collection_weekdays: stop.collectionWeekdays,
-        collection_starts_at: stop.collectionStartsAt,
-        collection_ends_at: stop.collectionEndsAt,
     });
 
     return (
-        <>
-            <Head title="Editar ponto" />
-            <main className="mx-auto flex min-h-screen max-w-md flex-col gap-4 bg-zinc-50 px-4 py-6 text-zinc-900">
-                <h1 className="text-xl font-semibold">Editar ponto</h1>
-                <div>
-                    <h2 className="font-medium">{stop.name}</h2>
-                    <p className="text-sm text-zinc-500">
-                        Ponto {stop.code} · {stop.address}
-                    </p>
-                </div>
+        <Page title="Editar ponto">
+            <form
+                className="flex flex-col gap-4"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    form.put(`/stops/${stop.id}`);
+                }}
+            >
+                <div className={`flex flex-col gap-4 p-4 ${card}`}>
+                    <div>
+                        <div className="flex items-baseline justify-between gap-3">
+                            <h2 className="truncate font-medium">{stop.name}</h2>
+                            <span className={`shrink-0 ${meta}`}>#{stop.code}</span>
+                        </div>
+                        <p className={meta}>{stop.address}</p>
+                    </div>
 
-                <form
-                    className="flex flex-col gap-4"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        form.put(`/stops/${stop.id}`);
-                    }}
-                >
-                    <CollectionFields
+                    <StopFields
                         data={form.data}
                         errors={form.errors}
                         onChange={(changes) => form.setData({ ...form.data, ...changes })}
                     />
-                    <button
-                        type="submit"
-                        disabled={form.processing}
-                        className="rounded-lg bg-emerald-600 p-3 font-medium text-white"
-                    >
-                        Salvar
-                    </button>
-                    <Link href="/stops" className="text-center text-sm text-zinc-500">
-                        Cancelar
-                    </Link>
-                </form>
-            </main>
-        </>
+                </div>
+
+                <button type="submit" disabled={form.processing} className={primaryButton}>
+                    Salvar
+                </button>
+                <Link href="/stops" className={secondaryLink}>
+                    Cancelar
+                </Link>
+            </form>
+        </Page>
     );
 }

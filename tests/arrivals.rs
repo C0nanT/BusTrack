@@ -246,3 +246,28 @@ async fn the_update_time_is_the_last_successful_query_not_the_page_load(app: App
         .equals("stops.0.updatedAt", queried_at)
         .etc();
 }
+
+#[laravel::test]
+async fn asking_for_fresh_data_reuses_an_answer_for_only_fifteen_seconds(app: Application) {
+    app.seed(seeders::initial_stop).await;
+    let http = fake_source();
+    app.travel_to(monday("09:35:06"));
+    let trip_details_calls = || {
+        http.sent()
+            .iter()
+            .filter(|request| request.url().contains("mobilibus.com/api/trip-details"))
+            .count()
+    };
+
+    app.get("/").await.assert_ok();
+    app.travel(14.seconds());
+    app.get("/").header("x-fresh", "1").await.assert_inertia().has("map");
+    assert_eq!((departures_calls(&http), trip_details_calls()), (1, 1));
+
+    app.travel(2.seconds());
+    app.get("/").await.assert_inertia().has("map");
+    assert_eq!((departures_calls(&http), trip_details_calls()), (1, 1));
+
+    app.get("/").header("x-fresh", "1").await.assert_inertia().has("map");
+    assert_eq!((departures_calls(&http), trip_details_calls()), (2, 2));
+}

@@ -1,8 +1,7 @@
 use laravel::db::seeder;
 use laravel::model::create;
-use laravel::time::civil;
 
-use crate::models::{SIM_PROJECT_ID, Stop, weekdays};
+use crate::models::{SIM_PROJECT_ID, Stop};
 
 #[seeder]
 pub async fn initial_stop() -> laravel::Result<()> {
@@ -13,9 +12,6 @@ pub async fn initial_stop() -> laravel::Result<()> {
             name: "Avenida Governador Ivo Silveira",
             address: "Av. Gov. Ivo Silveira, 4276–4326",
             destination: "TICEN",
-            collection_weekdays: weekdays(),
-            collection_starts_at: civil::time(11, 0, 0, 0),
-            collection_ends_at: civil::time(12, 0, 0, 0),
             ..
         }),
     )

@@ -37,7 +37,7 @@ export default function WeeklyChart({ weekly, routes }: { weekly: WeekRoute[]; r
     });
 
     return (
-        <section className="flex flex-col gap-3 rounded-lg bg-white p-3 shadow-sm">
+        <section className="flex flex-col gap-3 rounded-xl bg-white p-3 shadow-sm">
             <h2 className="text-sm font-semibold">Atraso mediano por semana (min)</h2>
 
             {shown.length > 1 && (

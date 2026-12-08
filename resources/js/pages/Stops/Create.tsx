@@ -1,7 +1,10 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
-import CollectionFields, { FieldError } from '../../components/CollectionFields';
+import StopFields, { FieldError } from '../../components/StopFields';
+import StopPicker, { tileOf } from '../../components/StopPicker';
+import Page from '../../components/Page';
+import { card, field, meta, notice, primaryButton, secondaryLink } from '../../components/styles';
 
 interface Line {
     shortName: string;
@@ -14,6 +17,8 @@ interface FoundStop {
     code: string;
     name: string;
     address: string;
+    lat: number;
+    lng: number;
 }
 
 interface Props {
@@ -28,43 +33,47 @@ export default function Create({ code, notFound, sourceUnavailable, stop, lines 
     const [typed, setTyped] = useState(code);
 
     return (
-        <>
-            <Head title="Novo ponto" />
-            <main className="mx-auto flex min-h-screen max-w-md flex-col gap-4 bg-zinc-50 px-4 py-6 text-zinc-900">
-                <h1 className="text-xl font-semibold">Novo ponto</h1>
+        <Page title="Novo ponto">
+            <form
+                className="flex gap-2"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    router.get('/stops/create', { code: typed });
+                }}
+            >
+                <input
+                    value={typed}
+                    onChange={(event) => setTyped(event.target.value)}
+                    placeholder="Código do ponto (ex.: 11172)"
+                    inputMode="numeric"
+                    aria-label="Código do ponto"
+                    className={`flex-1 ${field}`}
+                />
+                <button type="submit" className="min-h-11 rounded-lg bg-zinc-800 px-4 text-white">
+                    Buscar
+                </button>
+            </form>
+            {notFound && <p className="text-sm text-red-600">Ponto não encontrado. Confira o código.</p>}
+            {sourceUnavailable && (
+                <p role="alert" className={notice}>
+                    A Mobilibus não respondeu. Tente de novo em instantes.
+                </p>
+            )}
 
-                <form
-                    className="flex gap-2"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        router.get('/stops/create', { code: typed });
-                    }}
-                >
-                    <input
-                        value={typed}
-                        onChange={(event) => setTyped(event.target.value)}
-                        placeholder="Código do ponto (ex.: 11172)"
-                        inputMode="numeric"
-                        className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white p-2"
-                    />
-                    <button type="submit" className="rounded-lg bg-zinc-800 px-4 text-white">
-                        Buscar
-                    </button>
-                </form>
-                {notFound && <p className="text-sm text-red-600">Ponto não encontrado. Confira o código.</p>}
-                {sourceUnavailable && (
-                    <p role="alert" className="rounded-lg bg-amber-100 p-3 text-sm text-amber-900">
-                        A Mobilibus não respondeu. Tente de novo em instantes.
-                    </p>
-                )}
+            {stop === undefined ? (
+                <StopPicker
+                    onPick={(picked) =>
+                        router.get('/stops/create', { code: picked.code, ...tileOf(picked.lat, picked.lng) })
+                    }
+                />
+            ) : (
+                <NewStop key={stop.stopId} stop={stop} lines={lines} />
+            )}
 
-                {stop !== undefined && <NewStop key={stop.stopId} stop={stop} lines={lines} />}
-
-                <Link href="/stops" className="text-center text-sm text-zinc-500">
-                    Cancelar
-                </Link>
-            </main>
-        </>
+            <Link href="/stops" className={secondaryLink}>
+                Cancelar
+            </Link>
+        </Page>
     );
 }
 
@@ -72,51 +81,50 @@ function NewStop({ stop, lines }: { stop: FoundStop; lines: Line[] }) {
     const form = useForm({
         code: stop.code,
         destination: '',
-        collection_weekdays: [1, 2, 3, 4, 5],
-        collection_starts_at: '11:00',
-        collection_ends_at: '12:00',
+        ...tileOf(stop.lat, stop.lng),
     });
 
     const headsigns = [...new Set(lines.map((line) => line.headsign))];
 
     return (
-        <>
-            <section className="flex flex-col gap-2 rounded-lg bg-white p-4 shadow-sm">
-                <h2 className="font-medium">{stop.name}</h2>
-                <p className="text-sm text-zinc-500">
-                    Ponto {stop.code} · {stop.address}
-                </p>
+        <form
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+                event.preventDefault();
+                form.post('/stops');
+            }}
+        >
+            <section className={`flex flex-col gap-2 p-4 ${card}`}>
+                <div className="flex items-baseline justify-between gap-3">
+                    <h2 className="truncate font-medium">{stop.name}</h2>
+                    <span className={`shrink-0 ${meta}`}>#{stop.code}</span>
+                </div>
+                <p className={meta}>{stop.address}</p>
                 <ul className="flex flex-col gap-1 text-sm">
                     {lines.map((line) => (
-                        <li key={`${line.shortName}-${line.headsign}`}>
-                            <span className="font-semibold">{line.shortName}</span> {line.longName} → {line.headsign}
+                        <li key={`${line.shortName}-${line.headsign}`} className="flex gap-3">
+                            <span className="w-14 shrink-0 font-bold">{line.shortName}</span>
+                            <span className="min-w-0 text-zinc-600">
+                                {line.longName} → {line.headsign}
+                            </span>
                         </li>
                     ))}
                 </ul>
             </section>
 
-            <form
-                className="flex flex-col gap-4"
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    form.post('/stops');
-                }}
-            >
-                <CollectionFields
+            <div className={`flex flex-col gap-4 p-4 ${card}`}>
+                <StopFields
                     data={form.data}
                     errors={form.errors}
                     suggestions={headsigns}
                     onChange={(changes) => form.setData({ ...form.data, ...changes })}
                 />
                 <FieldError message={form.errors.code} />
-                <button
-                    type="submit"
-                    disabled={form.processing}
-                    className="rounded-lg bg-emerald-600 p-3 font-medium text-white"
-                >
-                    Salvar ponto
-                </button>
-            </form>
-        </>
+            </div>
+
+            <button type="submit" disabled={form.processing} className={primaryButton}>
+                Salvar ponto
+            </button>
+        </form>
     );
 }

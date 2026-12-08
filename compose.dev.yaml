@@ -1,0 +1,52 @@
+# Development with hot reload: the source is mounted and `npm run dev` rebuilds on save.
+# The default when `.env` has COMPOSE_FILE=compose.dev.yaml (see .env.example).
+#   Start:        docker compose up -d --remove-orphans
+#   Logs:         docker compose logs -f dev
+#   Production:   docker compose -f compose.yaml up -d --build --remove-orphans
+# `--remove-orphans` matters: without it the other mode's containers keep running,
+# which means port 8000 taken and two schedulers writing to the same database.
+
+services:
+    postgres:
+        extends:
+            file: compose.yaml
+            service: postgres
+
+    dev:
+        image: bus-track:dev
+        build:
+            context: .
+            target: dev
+        init: true
+        restart: unless-stopped
+        # Web server, queue worker, scheduler and Vite, all in one container.
+        command: ['sh', '-c', 'npm ci && cargo run -- migrate --force && exec npm run dev']
+        # These win over `.env`, which the app reads from the mounted source.
+        environment:
+            DATABASE_URL: postgres://postgres@postgres:5432/laravel
+            SERVER_HOST: 0.0.0.0
+            SERVER_PORT: 8000
+            TZ: America/Sao_Paulo
+            # This PC's address on the home network, so the phone can reach Vite.
+            DEV_HOST: ${DEV_HOST:-localhost}
+        ports:
+            - '0.0.0.0:8000:8000'
+            - '0.0.0.0:5173:5173'
+        volumes:
+            - .:/app
+            - node-modules:/app/node_modules
+            - target:/app/target
+            - cargo-registry:/usr/local/cargo/registry
+            - cargo-git:/usr/local/cargo/git
+            - cargo-build:/usr/local/cargo/build
+        depends_on:
+            postgres:
+                condition: service_healthy
+
+volumes:
+    postgres-data:
+    node-modules:
+    target:
+    cargo-registry:
+    cargo-git:
+    cargo-build:

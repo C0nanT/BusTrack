@@ -16,7 +16,7 @@ export interface LiveReliabilityData {
 
 export default function LiveReliability({ reliability }: { reliability: LiveReliabilityData }) {
     return (
-        <section className="flex flex-col gap-2 rounded-lg bg-white p-3 shadow-sm">
+        <section className="flex flex-col gap-2 rounded-xl bg-white p-3 shadow-sm">
             <h2 className="text-base font-semibold">Confiabilidade do ao vivo</h2>
             <p className="text-sm text-zinc-500">
                 Erro da previsão: positivo quer dizer que o ônibus chegou antes do previsto.

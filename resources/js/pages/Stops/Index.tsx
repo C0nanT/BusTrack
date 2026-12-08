@@ -1,8 +1,18 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 
+import Page from '../../components/Page';
+import RowMenu from '../../components/RowMenu';
+import { empty, list, meta, primaryButton, row } from '../../components/styles';
 import type { StopForm } from '../../types';
 
-const DAY_NAMES = ['', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+const clock = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+
+/** Collection runs for a while after each visit to the arrivals page. */
+function collection(collectingUntil: string | null) {
+    return collectingUntil && Date.parse(collectingUntil) > Date.now()
+        ? `Coletando atrasos até ${clock.format(new Date(collectingUntil))}`
+        : 'Coleta parada · abra Chegadas para coletar por 30 min';
+}
 
 export default function Index({ stops }: { stops: StopForm[] }) {
     const destroy = (stop: StopForm) => {
@@ -12,44 +22,40 @@ export default function Index({ stops }: { stops: StopForm[] }) {
     };
 
     return (
-        <>
-            <Head title="Pontos" />
-            <main className="mx-auto flex min-h-screen max-w-md flex-col gap-4 bg-zinc-50 px-4 py-6 text-zinc-900">
-                <header className="flex items-baseline justify-between">
-                    <h1 className="text-xl font-semibold">Pontos</h1>
-                    <Link href="/" className="text-sm text-emerald-700">
-                        Chegadas
-                    </Link>
-                </header>
+        <Page title="Pontos">
+            {stops.length === 0 ? (
+                <p className={empty}>Nenhum ponto cadastrado.</p>
+            ) : (
+                <ol className={list}>
+                    {stops.map((stop) => (
+                        <li key={stop.id} className={`flex items-center ${row}`}>
+                            <div className="flex min-h-16 min-w-0 flex-1 flex-col justify-center gap-0.5 py-3 pl-4">
+                                <div className="flex items-baseline justify-between gap-3">
+                                    <h2 className="truncate font-medium">{stop.name}</h2>
+                                    <span className={`shrink-0 ${meta}`}>#{stop.code}</span>
+                                </div>
+                                <p className="truncate text-sm text-zinc-600">
+                                    sentido {stop.destination} · {stop.address}
+                                </p>
+                                <p className={meta} suppressHydrationWarning>
+                                    {collection(stop.collectingUntil)}
+                                </p>
+                            </div>
+                            <RowMenu
+                                label={`Ações do ponto ${stop.code}`}
+                                actions={[
+                                    { label: 'Editar', href: `/stops/${stop.id}/edit` },
+                                    { label: 'Apagar', onClick: () => destroy(stop), danger: true },
+                                ]}
+                            />
+                        </li>
+                    ))}
+                </ol>
+            )}
 
-                {stops.map((stop) => (
-                    <section key={stop.id} className="flex flex-col gap-2 rounded-lg bg-white p-4 shadow-sm">
-                        <div>
-                            <h2 className="font-medium">{stop.name}</h2>
-                            <p className="text-sm text-zinc-500">
-                                Ponto {stop.code} · sentido {stop.destination}
-                            </p>
-                            <p className="text-sm text-zinc-500">{stop.address}</p>
-                            <p className="text-sm text-zinc-500">
-                                Coleta {stop.collectionWeekdays.map((day) => DAY_NAMES[day]).join(', ')},{' '}
-                                {stop.collectionStartsAt} às {stop.collectionEndsAt}
-                            </p>
-                        </div>
-                        <div className="flex gap-4 text-sm">
-                            <Link href={`/stops/${stop.id}/edit`} className="text-emerald-700">
-                                Editar
-                            </Link>
-                            <button type="button" onClick={() => destroy(stop)} className="text-red-600">
-                                Apagar
-                            </button>
-                        </div>
-                    </section>
-                ))}
-
-                <Link href="/stops/create" className="rounded-lg bg-emerald-600 p-3 text-center font-medium text-white">
-                    Adicionar ponto
-                </Link>
-            </main>
-        </>
+            <Link href="/stops/create" className={primaryButton}>
+                Adicionar ponto
+            </Link>
+        </Page>
     );
 }

@@ -4,12 +4,11 @@ use app::console::collect_departures;
 use app::models::{Passage, PassageOrigin, PassageStatus, Stop};
 use app::seeders;
 use common::{board, live, sao_paulo, scheduled};
-use laravel::db::Json;
 use laravel::http::client;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::ZonedDateTime;
-use laravel::time::civil::{self, date};
+use laravel::time::civil::date;
 use serde_json::Value;
 
 const TRIP: &str = "3172899S700449P104500";
@@ -28,8 +27,10 @@ fn source(boards: Vec<Value>) -> client::HttpFake {
         .prevent_stray_requests()
 }
 
+/// Collects at `datetime` as if the arrivals page had just been seen.
 async fn collect_at(app: &Application, datetime: ZonedDateTime) -> laravel::Result<()> {
     app.travel_to(datetime);
+    Stop::keep_collecting(laravel::now().timestamp()).await?;
     collect_departures().await
 }
 
@@ -219,13 +220,7 @@ async fn a_passage_the_gps_already_settled_is_left_alone(app: Application) -> la
 #[laravel::test]
 async fn a_trip_crossing_midnight_belongs_to_the_day_it_started(app: Application) -> laravel::Result<()> {
     let late_trip = "3172899S700449P234500";
-    create!(Stop::factory() {
-        source_stop_id: 920652,
-        collection_weekdays: Json(vec![1, 2, 3, 4, 5, 6, 7]),
-        collection_starts_at: civil::time(0, 0, 0, 0),
-        collection_ends_at: civil::time(23, 59, 59, 0),
-    })
-    .await?;
+    create!(Stop::factory() { source_stop_id: 920652 }).await?;
     let _http = source(vec![
         board(vec![live(late_trip, "00:05:00", true, "23:57:30", 20)]),
         board(vec![live(late_trip, "00:05:30", false, "00:02:30", 21)]),

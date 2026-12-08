@@ -13,12 +13,13 @@ const FIXTURE_DEPARTURES: u64 = 24;
 const TUESDAY: &str = "2026-12-08";
 
 #[laravel::test]
-async fn collects_on_a_weekday_inside_the_window(app: Application) -> laravel::Result<()> {
+async fn collects_while_the_arrivals_page_was_seen_in_the_last_thirty_minutes(app: Application) -> laravel::Result<()> {
     app.seed(seeders::initial_stop).await;
     let http = client::fake()
         .with("mobilibus.com/api/departures*", departures_920652())
         .prevent_stray_requests();
     app.travel_to(sao_paulo(&format!("{TUESDAY}T11:05:00")));
+    Stop::keep_collecting(laravel::now().timestamp()).await?;
 
     collect_departures().await?;
 
@@ -79,6 +80,7 @@ async fn an_assigned_bus_is_recorded_as_not_live_with_its_vehicle(app: Applicati
         .with("mobilibus.com/api/departures*", departures_920652())
         .prevent_stray_requests();
     app.travel_to(sao_paulo(&format!("{TUESDAY}T11:05:00")));
+    Stop::keep_collecting(laravel::now().timestamp()).await?;
 
     collect_departures().await?;
 
@@ -107,6 +109,7 @@ async fn a_departure_with_a_gps_time_but_no_vehicle_is_recorded_as_scheduled(app
         .with("mobilibus.com/api/departures*", board(vec![departure]))
         .prevent_stray_requests();
     app.travel_to(sao_paulo(&format!("{TUESDAY}T11:05:00")));
+    Stop::keep_collecting(laravel::now().timestamp()).await?;
 
     collect_departures().await?;
 
@@ -122,10 +125,10 @@ async fn a_departure_with_a_gps_time_but_no_vehicle_is_recorded_as_scheduled(app
 }
 
 #[laravel::test]
-async fn does_not_collect_on_saturday(app: Application) -> laravel::Result<()> {
+async fn does_not_collect_before_the_arrivals_page_is_seen(app: Application) -> laravel::Result<()> {
     app.seed(seeders::initial_stop).await;
     let http = fake_source();
-    app.travel_to(sao_paulo("2026-12-12T11:05:00"));
+    app.travel_to(sao_paulo(&format!("{TUESDAY}T11:05:00")));
 
     collect_departures().await?;
 
@@ -137,35 +140,44 @@ async fn does_not_collect_on_saturday(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
-async fn does_not_collect_after_the_window(app: Application) -> laravel::Result<()> {
+async fn collection_stops_thirty_minutes_after_the_last_visit(app: Application) -> laravel::Result<()> {
     app.seed(seeders::initial_stop).await;
     let http = fake_source();
-    app.travel_to(sao_paulo(&format!("{TUESDAY}T13:00:00")));
+    app.travel_to(sao_paulo(&format!("{TUESDAY}T15:00:00")));
+    Stop::keep_collecting(laravel::now().timestamp()).await?;
 
+    app.travel_to(sao_paulo(&format!("{TUESDAY}T15:29:59")));
     collect_departures().await?;
+    http.assert_sent_count(1);
 
-    http.assert_sent_count(0);
-    assert_eq!(Prediction::query().count().await?, 0);
+    app.travel_to(sao_paulo(&format!("{TUESDAY}T15:30:00")));
+    collect_departures().await?;
+    http.assert_sent_count(1);
 
     Ok(())
 }
 
 #[laravel::test]
-async fn the_window_includes_its_start_and_excludes_its_end(app: Application) -> laravel::Result<()> {
+async fn each_visit_to_the_arrivals_page_moves_the_end_to_thirty_minutes_later(
+    app: Application,
+) -> laravel::Result<()> {
     app.seed(seeders::initial_stop).await;
-    let http = fake_source();
+    let _http = fake_source();
+    let collecting_until = || async { Stop::query().first().await.unwrap().unwrap().collecting_until };
 
-    app.travel_to(sao_paulo(&format!("{TUESDAY}T11:00:00")));
-    collect_departures().await?;
-    http.assert_sent_count(1);
+    app.travel_to(sao_paulo(&format!("{TUESDAY}T15:00:00")));
+    app.get("/").await.assert_ok();
+    assert_eq!(
+        collecting_until().await,
+        Some(sao_paulo(&format!("{TUESDAY}T15:30:00")).timestamp())
+    );
 
-    app.travel_to(sao_paulo(&format!("{TUESDAY}T11:59:59")));
-    collect_departures().await?;
-    http.assert_sent_count(2);
-
-    app.travel_to(sao_paulo(&format!("{TUESDAY}T12:00:00")));
-    collect_departures().await?;
-    http.assert_sent_count(2);
+    app.travel_to(sao_paulo(&format!("{TUESDAY}T15:20:00")));
+    app.get("/").await.assert_ok();
+    assert_eq!(
+        collecting_until().await,
+        Some(sao_paulo(&format!("{TUESDAY}T15:50:00")).timestamp())
+    );
 
     Ok(())
 }
@@ -196,6 +208,7 @@ async fn the_task_records_a_query_reused_from_the_page_as_automatic_predictions(
     app.seed(seeders::initial_stop).await;
     let http = fake_source();
     app.travel_to(sao_paulo(&format!("{TUESDAY}T11:05:00")));
+    Stop::keep_collecting(laravel::now().timestamp()).await?;
 
     app.get("/").await.assert_ok();
     app.travel(20.seconds());
@@ -236,6 +249,7 @@ async fn the_page_reusing_a_recent_query_records_nothing_new(app: Application) -
     app.seed(seeders::initial_stop).await;
     let http = fake_source();
     app.travel_to(sao_paulo(&format!("{TUESDAY}T11:05:00")));
+    Stop::keep_collecting(laravel::now().timestamp()).await?;
 
     collect_departures().await?;
     app.travel(20.seconds());
@@ -256,6 +270,7 @@ async fn a_source_failure_is_recorded_and_the_other_stops_are_still_collected(ap
         .with("mobilibus.com/api/departures*", departures_920652())
         .prevent_stray_requests();
     app.travel_to(sao_paulo(&format!("{TUESDAY}T11:05:00")));
+    Stop::keep_collecting(laravel::now().timestamp()).await?;
 
     collect_departures().await?;
 
