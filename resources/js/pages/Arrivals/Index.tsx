@@ -1,7 +1,10 @@
 import { Head, router, usePoll } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 
 import NavLink from '../../components/NavLink';
+import type { TripMap } from '../../types';
+
+const LiveMap = lazy(() => import('../../components/TripMap'));
 
 interface Arrival {
     tripFeedId: string;
@@ -30,33 +33,96 @@ interface StopArrivals {
 
 interface Props {
     stops: StopArrivals[];
+    map: TripMap | null;
 }
 
-export default function Index({ stops }: Props) {
-    usePoll(30_000, { only: ['stops'] });
+export default function Index({ stops, map }: Props) {
+    const [trip, setTrip] = useState(map?.tripFeedId);
+    const selected = map?.tripFeedId;
+
+    useEffect(() => setTrip(selected), [selected]);
+
+    usePoll(30_000, { only: ['stops', 'map'], data: trip ? { trip } : {} }, { keepAlive: true });
+
+    const select = (tripFeedId: string) => {
+        if (tripFeedId === trip) {
+            return;
+        }
+
+        setTrip(tripFeedId);
+        router.reload({ only: ['map'], data: { trip: tripFeedId } });
+    };
 
     return (
         <>
             <Head title="Chegadas" />
-            <main className="mx-auto flex min-h-screen max-w-md flex-col gap-6 bg-zinc-50 px-4 py-6 text-zinc-900">
-                <header>
-                    <h1 className="text-xl font-semibold">Chegadas</h1>
-                </header>
+            <main className="mx-auto min-h-screen max-w-md bg-zinc-50 px-4 py-6 text-zinc-900 md:max-w-5xl">
+                <div className="flex flex-col gap-6 md:grid md:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] md:items-start">
+                    <header className="md:col-span-2">
+                        <h1 className="text-xl font-semibold">Chegadas</h1>
+                    </header>
 
-                {stops.map((stop) => (
-                    <StopBoard key={stop.id} stop={stop} />
-                ))}
+                    {map && (
+                        <div className="sticky top-0 z-10 -mx-4 bg-zinc-50 px-4 py-2 md:static md:order-2 md:mx-0 md:p-0">
+                            <div className="md:sticky md:top-4">
+                                <MapPanel map={map} />
+                            </div>
+                        </div>
+                    )}
 
-                <nav className="flex flex-wrap gap-x-2">
-                    <NavLink href="/passages">Passagens manuais</NavLink>
-                    <NavLink href="/source-requests">Consultas à fonte</NavLink>
-                </nav>
+                    <div className="flex flex-col gap-6 md:order-1">
+                        {stops.map((stop) => (
+                            <StopBoard key={stop.id} stop={stop} selected={trip} onSelect={select} />
+                        ))}
+
+                        <nav className="flex flex-wrap gap-x-2">
+                            <NavLink href="/passages">Passagens manuais</NavLink>
+                            <NavLink href="/source-requests">Consultas à fonte</NavLink>
+                        </nav>
+                    </div>
+                </div>
             </main>
         </>
     );
 }
 
-function StopBoard({ stop }: { stop: StopArrivals }) {
+function MapPanel({ map }: { map: TripMap }) {
+    const [mounted, setMounted] = useState(false);
+
+    // Leaflet needs `window`, so the map renders on the client only.
+    useEffect(() => setMounted(true), []);
+
+    if (map.failed) {
+        return (
+            <p role="alert" className="rounded-lg bg-amber-100 p-3 text-sm text-amber-900">
+                Não foi possível carregar o mapa desta viagem.
+            </p>
+        );
+    }
+
+    return (
+        <div className="flex flex-col gap-2">
+            <div className="h-56 overflow-hidden rounded-lg bg-zinc-200 shadow-sm md:h-[28rem]">
+                {mounted && (
+                    <Suspense fallback={null}>
+                        <LiveMap map={map} />
+                    </Suspense>
+                )}
+            </div>
+            {map.bus === null && <p className="text-sm text-zinc-500">sem posição: horário de tabela</p>}
+        </div>
+    );
+}
+
+function StopBoard({
+    stop,
+    selected,
+    onSelect,
+}: {
+    stop: StopArrivals;
+    selected: string | undefined;
+    onSelect: (tripFeedId: string) => void;
+}) {
     const [next, ...later] = stop.arrivals;
 
     const hide = (routeShortName: string) =>
@@ -92,6 +158,8 @@ function StopBoard({ stop }: { stop: StopArrivals }) {
                         <ArrivalCard
                             arrival={next}
                             highlighted
+                            selected={next.tripFeedId === selected}
+                            onSelect={() => onSelect(next.tripFeedId)}
                             onHide={() => hide(next.routeShortName)}
                             onPassed={() => passed(next.tripFeedId)}
                         />
@@ -100,6 +168,8 @@ function StopBoard({ stop }: { stop: StopArrivals }) {
                         <li key={arrival.tripFeedId}>
                             <ArrivalCard
                                 arrival={arrival}
+                                selected={arrival.tripFeedId === selected}
+                                onSelect={() => onSelect(arrival.tripFeedId)}
                                 onHide={() => hide(arrival.routeShortName)}
                                 onPassed={() => passed(arrival.tripFeedId)}
                             />
@@ -157,11 +227,15 @@ const tones = {
 function ArrivalCard({
     arrival,
     highlighted = false,
+    selected,
+    onSelect,
     onHide,
     onPassed,
 }: {
     arrival: Arrival;
     highlighted?: boolean;
+    selected: boolean;
+    onSelect: () => void;
     onHide: () => void;
     onPassed: () => void;
 }) {
@@ -172,7 +246,19 @@ function ArrivalCard({
     ];
 
     return (
-        <article className={`flex items-center justify-between gap-3 rounded-lg p-4 shadow-sm ${tone.card}`}>
+        <article
+            role="button"
+            tabIndex={0}
+            aria-pressed={selected}
+            onClick={onSelect}
+            onKeyDown={(event) => {
+                if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+                    event.preventDefault();
+                    onSelect();
+                }
+            }}
+            className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg p-4 shadow-sm ${tone.card} ${selected ? 'ring-4 ring-sky-500' : ''}`}
+        >
             <div className="min-w-0 flex-1">
                 <p className={`break-words ${tone.route}`}>{arrival.routeShortName}</p>
                 <p className={`break-words text-sm ${tone.routeName}`}>{arrival.routeLongName}</p>
@@ -188,7 +274,10 @@ function ArrivalCard({
                     <button
                         key={label}
                         type="button"
-                        onClick={onClick}
+                        onClick={(event) => {
+                            event.stopPropagation();
+                            onClick();
+                        }}
                         className={`min-h-11 px-2 text-sm underline ${tone.action}`}
                     >
                         {label}
