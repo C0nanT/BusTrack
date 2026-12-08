@@ -1,0 +1,12 @@
+.git
+.claude
+.scratch
+.env
+target
+node_modules
+.vite
+public/build
+public/hot
+bootstrap/ssr
+storage/logs/*
+!storage/logs/.gitignore
