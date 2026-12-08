@@ -196,7 +196,11 @@ pub async fn store(mobilibus: Inject<Mobilibus>, Valid(form): Valid<StoreStop>) 
 }
 
 pub async fn edit(mut stop: Stop, mobilibus: Inject<Mobilibus>) -> laravel::Result<Page> {
-    keep_position(&mut stop, &mobilibus).await?;
+    // Only for suggesting nearby stops; saving the stop is what keeps the position.
+    if let Some((lat, lng)) = position_of(&stop, &mobilibus).await? {
+        stop.lat = Some(lat);
+        stop.lng = Some(lng);
+    }
 
     Ok(inertia::render(
         "Stops/Edit",
@@ -209,7 +213,7 @@ pub async fn update(
     mobilibus: Inject<Mobilibus>,
     Valid(form): Valid<UpdateStop>,
 ) -> laravel::Result<Redirect> {
-    let position = keep_position(&mut stop, &mobilibus).await?;
+    let position = position_of(&stop, &mobilibus).await?;
     let link = linked(
         &mobilibus,
         position,
@@ -221,6 +225,8 @@ pub async fn update(
 
     update!(stop {
         destination: form.destination,
+        lat: position.map(|(lat, _)| lat),
+        lng: position.map(|(_, lng)| lng),
         metropolitan_stop_id: link.as_ref().map(|link| link.stop_id),
         metropolitan_code: link.as_ref().and_then(|link| link.code.clone()),
         metropolitan_name: link.as_ref().map(|link| link.name.clone()),
@@ -237,22 +243,16 @@ pub async fn destroy(stop: Stop) -> laravel::Result<Redirect> {
     Ok(redirect!(index))
 }
 
-/// The position of a stop, found by its code and kept when the stop predates storing it.
-async fn keep_position(stop: &mut Stop, mobilibus: &Mobilibus) -> laravel::Result<Option<(f64, f64)>> {
+/// The position of a stop; a stop that predates storing it is found by its code.
+async fn position_of(stop: &Stop, mobilibus: &Mobilibus) -> laravel::Result<Option<(f64, f64)>> {
     if let Some(position) = stop.lat.zip(stop.lng) {
         return Ok(Some(position));
     }
 
-    let Lookup::Found(found) = mobilibus.find_stop(Network::Sim, &stop.code, None).await? else {
-        return Ok(None);
-    };
-    update!(stop {
-        lat: Some(found.lat),
-        lng: Some(found.lng),
+    Ok(match mobilibus.find_stop(Network::Sim, &stop.code, None).await? {
+        Lookup::Found(found) => Some((found.lat, found.lng)),
+        _ => None,
     })
-    .await?;
-
-    Ok(Some((found.lat, found.lng)))
 }
 
 /// The metropolitan stop chosen in the form, which must stand near the stop and come with its destination.

@@ -58,7 +58,7 @@ pub struct NearbyStop {
 }
 
 /// The zoom 14 tiles covering the square of `metres` around a point; a point near a tile edge reaches into its neighbour.
-fn tiles_around((lat, lng): (f64, f64), metres: f64) -> Vec<Tile> {
+pub fn tiles_around((lat, lng): (f64, f64), metres: f64) -> Vec<Tile> {
     let dlat = (metres / EARTH_RADIUS_METRES).to_degrees();
     let dlng = dlat / lat.to_radians().cos();
     let (west, south) = tile_of(lat - dlat, lng - dlng);
@@ -71,7 +71,7 @@ fn tiles_around((lat, lng): (f64, f64), metres: f64) -> Vec<Tile> {
         .collect()
 }
 
-fn tile_of(lat: f64, lng: f64) -> Tile {
+pub fn tile_of(lat: f64, lng: f64) -> Tile {
     let tiles = f64::from(1u32 << TILE_ZOOM);
     let column = (lng + 180.0) / 360.0 * tiles;
     let rad = lat.to_radians();
@@ -83,7 +83,7 @@ fn tile_of(lat: f64, lng: f64) -> Tile {
 const EARTH_RADIUS_METRES: f64 = 6_371_000.0;
 
 /// Haversine distance.
-fn distance_metres((lat1, lng1): (f64, f64), (lat2, lng2): (f64, f64)) -> f64 {
+pub fn distance_metres((lat1, lng1): (f64, f64), (lat2, lng2): (f64, f64)) -> f64 {
     let (dlat, dlng) = ((lat2 - lat1).to_radians(), (lng2 - lng1).to_radians());
     let a = (dlat / 2.0).sin().powi(2) + lat1.to_radians().cos() * lat2.to_radians().cos() * (dlng / 2.0).sin().powi(2);
 
@@ -175,6 +175,13 @@ struct RecentQuery {
     fetched_at: Timestamp,
     request_id: i64,
     trigger: Trigger,
+    departures: Vec<Departure>,
+}
+
+/// A preview of a stop that is not registered, kept for 30 seconds.
+#[derive(Serialize, Deserialize)]
+struct RecentPreview {
+    fetched_at: Timestamp,
     departures: Vec<Departure>,
 }
 
@@ -286,12 +293,19 @@ impl Mobilibus {
         Ok(recent.details)
     }
 
-    /// Departures of a stop that is not registered yet; `None` when the source failed.
+    /// Departures of a stop that is not registered yet, reusing a recent answer; `None` when the source failed.
     pub async fn preview_departures(
         &self,
         network: Network,
         source_stop_id: i64,
     ) -> laravel::Result<Option<Vec<Departure>>> {
+        let key = format!("preview-departures:{}:{source_stop_id}", network.project_id());
+        if let Some(recent) = cache::get::<RecentPreview>(&key).await?
+            && self.reuses(recent.fetched_at)
+        {
+            return Ok(Some(recent.departures));
+        }
+
         let (_, board) = self
             .call(
                 None,
@@ -302,7 +316,17 @@ impl Mobilibus {
             )
             .await?;
 
-        board.map(|board| departures_from(network, board)).transpose()
+        let Some(board) = board else {
+            return Ok(None);
+        };
+        let departures = departures_from(network, board)?;
+        let recent = RecentPreview {
+            fetched_at: laravel::now().timestamp(),
+            departures,
+        };
+        cache::put(&key, &recent, REUSE_SECONDS.seconds()).await?;
+
+        Ok(Some(recent.departures))
     }
 
     /// The stops on one zoom 14 map tile, kept for a day; `None` when the source failed.
@@ -674,33 +698,4 @@ fn decode_polyline(encoded: &str) -> Vec<[f64; 2]> {
         points.push([lat as f64 / 1e5, lng as f64 / 1e5]);
     }
     points
-}
-
-#[cfg(test)]
-mod geography_tests {
-    use super::{distance_metres, tile_of, tiles_around};
-
-    #[test]
-    fn a_point_is_on_the_tile_the_source_listed_it_in() {
-        assert_eq!(tile_of(-27.598409, -48.578141), (5981, 9499));
-    }
-
-    #[test]
-    fn two_stops_across_the_sidewalk_are_a_few_metres_apart() {
-        let distance = distance_metres((-27.598409, -48.578141), (-27.59844374, -48.57813388));
-        assert!((3.0..5.0).contains(&distance), "{distance}");
-    }
-
-    #[test]
-    fn a_point_in_the_middle_of_a_tile_needs_only_that_tile() {
-        assert_eq!(tiles_around((-27.598409, -48.578141), 150.0), vec![(5981, 9499)]);
-    }
-
-    #[test]
-    fn a_point_by_the_edge_reaches_into_the_neighbouring_tile() {
-        // Tile column 5981 starts at this longitude.
-        let west_edge = 5981.0 / 16384.0 * 360.0 - 180.0;
-        let tiles = tiles_around((-27.598409, west_edge + 0.0005), 150.0);
-        assert_eq!(tiles, vec![(5980, 9499), (5981, 9499)]);
-    }
 }

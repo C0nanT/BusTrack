@@ -1,4 +1,5 @@
 import type { Network } from '../../types';
+import NetworkBadge from '../NetworkBadge';
 import { routeKey } from './routes';
 import { FiguresCells, FiguresHeaders, type Figures } from './Figures';
 
@@ -30,11 +31,7 @@ export default function SlotsTable({ slots }: { slots: Slot[] }) {
                             >
                                 <th className="px-3 py-2 text-left font-semibold">
                                     {slot.route}
-                                    {slot.network === 'metropolitan' && (
-                                        <span className="ml-1 rounded bg-zinc-100 px-1 text-xs font-normal text-zinc-500">
-                                            metropolitana
-                                        </span>
-                                    )}
+                                    {slot.network === 'metropolitan' && <NetworkBadge className="ml-1 font-normal" />}
                                 </th>
                                 <td className="px-3 py-2 tabular-nums">{slot.startsAt}</td>
                                 <FiguresCells figures={slot} />
