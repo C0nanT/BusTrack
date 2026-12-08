@@ -1,6 +1,27 @@
+# Everything: `docker compose up -d --build`. Only the database: `docker compose up -d postgres`.
+# Settings come from `.env`; the values under `environment` win over it inside the containers.
+
+x-app: &app
+    image: bus-track:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+        APP_ENV: production
+        APP_DEBUG: 'false'
+        DATABASE_URL: postgres://postgres@postgres:5432/laravel
+        SERVER_HOST: 0.0.0.0
+        SERVER_PORT: 8000
+        TZ: America/Sao_Paulo
+    depends_on:
+        postgres:
+            condition: service_healthy
+        migrate:
+            condition: service_completed_successfully
+
 services:
     postgres:
         image: postgres:17-alpine
+        restart: unless-stopped
         environment:
             POSTGRES_DB: laravel
             POSTGRES_USER: postgres
@@ -14,6 +35,37 @@ services:
             interval: 2s
             timeout: 5s
             retries: 15
+
+    migrate:
+        <<: *app
+        build: .
+        restart: 'no'
+        command: ['bus-track', 'migrate', '--force']
+        depends_on:
+            postgres:
+                condition: service_healthy
+
+    web:
+        <<: *app
+        pull_policy: never
+        ports:
+            # 0.0.0.0 so the phone on the home Wi-Fi reaches it.
+            - '0.0.0.0:8000:8000'
+        healthcheck:
+            test: ['CMD', 'bash', '-c', 'exec 3<>/dev/tcp/127.0.0.1/8000']
+            interval: 30s
+            timeout: 5s
+            retries: 3
+
+    queue:
+        <<: *app
+        pull_policy: never
+        command: ['bus-track', 'queue:work']
+
+    scheduler:
+        <<: *app
+        pull_policy: never
+        command: ['bus-track', 'schedule:work']
 
 volumes:
     postgres-data:
