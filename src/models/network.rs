@@ -5,7 +5,7 @@ pub const SIM_PROJECT_ID: i32 = 332;
 pub const METROPOLITAN_PROJECT_ID: i32 = 625;
 
 /// A bus network, which the source keeps as a project of its own.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize, Enum)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum Network {
     #[default]
