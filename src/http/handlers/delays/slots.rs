@@ -1,9 +1,8 @@
-use std::collections::BTreeMap;
-
+use laravel::time::Timestamp;
 use serde::Serialize;
 
 use super::summary::Figures;
-use super::trips::{Outcome, Trip};
+use super::trips::{Trip, outcomes_by};
 use crate::services::mobilibus::TIMEZONE;
 
 const SLOT_MINUTES: i8 = 15;
@@ -21,27 +20,20 @@ pub struct Slot {
 
 /// Trips without a timetable time have no slot, so they only show in the route totals.
 pub fn by_route_and_slot(trips: &[Trip]) -> Vec<Slot> {
-    let mut slots: BTreeMap<(&str, String), Vec<&Outcome>> = BTreeMap::new();
-    for trip in trips {
-        if let Some(starts_at) = trip.scheduled_at.and_then(slot_start) {
-            slots
-                .entry((trip.route.as_str(), starts_at))
-                .or_default()
-                .push(&trip.outcome);
-        }
-    }
-
-    slots
-        .into_iter()
-        .map(|((route, starts_at), outcomes)| Slot {
-            route: route.to_owned(),
-            starts_at,
-            figures: Figures::of(&outcomes),
-        })
-        .collect()
+    outcomes_by(trips, |trip| {
+        let starts_at = slot_start(trip.scheduled_at?)?;
+        Some((trip.route.as_str(), starts_at))
+    })
+    .into_iter()
+    .map(|((route, starts_at), outcomes)| Slot {
+        route: route.to_owned(),
+        starts_at,
+        figures: Figures::of(&outcomes),
+    })
+    .collect()
 }
 
-fn slot_start(scheduled_at: laravel::time::Timestamp) -> Option<String> {
+fn slot_start(scheduled_at: Timestamp) -> Option<String> {
     let local = scheduled_at.in_tz(TIMEZONE).ok()?;
     Some(format!(
         "{:02}:{:02}",

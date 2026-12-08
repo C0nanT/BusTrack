@@ -1,3 +1,5 @@
+import { absoluteMinutes, minutes } from './format';
+
 interface Band {
     fromMinutes: number;
     toMinutes: number;
@@ -10,18 +12,6 @@ export interface LiveReliabilityData {
     bands: Band[];
     manualTrips: number;
     gpsOnlyTrips: number;
-}
-
-const signedFormat = new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-    signDisplay: 'exceptZero',
-});
-
-const absoluteFormat = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-
-function format(formatter: Intl.NumberFormat, value: number | null) {
-    return value === null ? '-' : formatter.format(value);
 }
 
 export default function LiveReliability({ reliability }: { reliability: LiveReliabilityData }) {
@@ -51,11 +41,9 @@ export default function LiveReliability({ reliability }: { reliability: LiveReli
                                         : `${band.fromMinutes}–${band.toMinutes} min`}
                                 </th>
                                 <td className="px-3 py-2 text-right tabular-nums">{band.count}</td>
-                                <td className="px-3 py-2 text-right tabular-nums">
-                                    {format(signedFormat, band.meanErrorMinutes)}
-                                </td>
+                                <td className="px-3 py-2 text-right tabular-nums">{minutes(band.meanErrorMinutes)}</td>
                                 <td className="py-2 pl-3 text-right tabular-nums">
-                                    {format(absoluteFormat, band.meanAbsoluteErrorMinutes)}
+                                    {absoluteMinutes(band.meanAbsoluteErrorMinutes)}
                                 </td>
                             </tr>
                         ))}
@@ -63,9 +51,9 @@ export default function LiveReliability({ reliability }: { reliability: LiveReli
                 </table>
             </div>
             <p className="text-sm text-zinc-500">
-                Viagens com passagem manual: {reliability.manualTrips}. Só GPS: {reliability.gpsOnlyTrips}. A passagem
-                por GPS usa a última previsão ao vivo como horário real, o que faz a previsão de curta antecedência
-                parecer mais certa do que é.
+                Viagens com previsão ao vivo na análise: {reliability.manualTrips} com passagem manual e{' '}
+                {reliability.gpsOnlyTrips} só com GPS. A passagem por GPS usa a última previsão ao vivo como horário
+                real, o que faz a previsão de curta antecedência parecer mais certa do que é.
             </p>
         </section>
     );

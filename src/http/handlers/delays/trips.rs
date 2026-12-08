@@ -1,8 +1,9 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 
+use super::stats::minutes_between;
 use crate::models::{Passage, PassageOrigin, PassageStatus};
 
 /// What one trip of the day came to, settled from its passages.
@@ -13,6 +14,13 @@ pub enum Outcome {
     PassedWithoutTimetable,
     NotPassed,
     NoData,
+}
+
+/// Identifies one trip at the stop on one operating day.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct TripKey<'a> {
+    pub trip_feed_id: &'a str,
+    pub operating_on: Date,
 }
 
 /// One trip at the stop on one operating day. A manual passage settles it over the GPS one.
@@ -28,6 +36,37 @@ pub struct Trip {
     pub outcome: Outcome,
 }
 
+impl Trip {
+    pub fn key(&self) -> TripKey<'_> {
+        TripKey {
+            trip_feed_id: &self.trip_feed_id,
+            operating_on: self.operating_on,
+        }
+    }
+
+    fn settled_from(passage: &Passage) -> Self {
+        let (passed_at, outcome) = match (passage.status, passage.passed_at, passage.scheduled_at) {
+            (PassageStatus::NotPassed, ..) => (None, Outcome::NotPassed),
+            (PassageStatus::Passed, Some(passed_at), Some(scheduled_at)) => (
+                Some(passed_at),
+                Outcome::Delay(minutes_between(scheduled_at, passed_at)),
+            ),
+            (PassageStatus::Passed, Some(passed_at), None) => (Some(passed_at), Outcome::PassedWithoutTimetable),
+            (PassageStatus::Passed, None, _) | (PassageStatus::NoData, ..) => (None, Outcome::NoData),
+        };
+
+        Self {
+            trip_feed_id: passage.trip_feed_id.clone(),
+            origin: passage.origin,
+            passed_at,
+            route: passage.route_short_name.clone(),
+            operating_on: passage.operating_on,
+            scheduled_at: passage.scheduled_at,
+            outcome,
+        }
+    }
+}
+
 /// The stop's trips operating between `from` and `to`, whatever their route.
 pub async fn load(stop_id: i64, from: Date, to: Date) -> laravel::Result<Vec<Trip>> {
     let passages = Passage::query()
@@ -37,41 +76,41 @@ pub async fn load(stop_id: i64, from: Date, to: Date) -> laravel::Result<Vec<Tri
         .get()
         .await?;
 
-    let mut settled: HashMap<(&str, Date), &Passage> = HashMap::new();
+    let mut settled: HashMap<TripKey, &Passage> = HashMap::new();
     for passage in &passages {
-        let slot = settled
-            .entry((passage.trip_feed_id.as_str(), passage.operating_on))
-            .or_insert(passage);
+        let key = TripKey {
+            trip_feed_id: &passage.trip_feed_id,
+            operating_on: passage.operating_on,
+        };
+        let slot = settled.entry(key).or_insert(passage);
         if passage.origin == PassageOrigin::Manual {
             *slot = passage;
         }
     }
 
-    let mut trips: Vec<Trip> = settled.into_values().map(trip).collect();
-    trips.sort_by(|a, b| (&a.route, a.operating_on, a.scheduled_at).cmp(&(&b.route, b.operating_on, b.scheduled_at)));
+    let mut trips: Vec<Trip> = settled.into_values().map(Trip::settled_from).collect();
+    trips.sort_by(|a, b| {
+        (&a.route, a.operating_on, a.scheduled_at, &a.trip_feed_id).cmp(&(
+            &b.route,
+            b.operating_on,
+            b.scheduled_at,
+            &b.trip_feed_id,
+        ))
+    });
 
     Ok(trips)
 }
 
-fn trip(passage: &Passage) -> Trip {
-    Trip {
-        trip_feed_id: passage.trip_feed_id.clone(),
-        origin: passage.origin,
-        passed_at: passage.passed_at.filter(|_| passage.status == PassageStatus::Passed),
-        route: passage.route_short_name.clone(),
-        operating_on: passage.operating_on,
-        scheduled_at: passage.scheduled_at,
-        outcome: outcome(passage),
-    }
-}
-
-fn outcome(passage: &Passage) -> Outcome {
-    match (passage.status, passage.passed_at, passage.scheduled_at) {
-        (PassageStatus::NotPassed, ..) => Outcome::NotPassed,
-        (PassageStatus::Passed, Some(passed_at), Some(scheduled_at)) => {
-            Outcome::Delay((passed_at.as_second() - scheduled_at.as_second()) as f64 / 60.0)
+/// The outcomes of the trips grouped under `key`; trips with no key are left out.
+pub fn outcomes_by<'a, K: Ord>(
+    trips: &'a [Trip],
+    key: impl Fn(&'a Trip) -> Option<K>,
+) -> BTreeMap<K, Vec<&'a Outcome>> {
+    let mut groups: BTreeMap<K, Vec<&Outcome>> = BTreeMap::new();
+    for trip in trips {
+        if let Some(key) = key(trip) {
+            groups.entry(key).or_default().push(&trip.outcome);
         }
-        (PassageStatus::Passed, Some(_), None) => Outcome::PassedWithoutTimetable,
-        (PassageStatus::Passed, None, _) | (PassageStatus::NoData, ..) => Outcome::NoData,
     }
+    groups
 }

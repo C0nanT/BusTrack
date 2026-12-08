@@ -202,6 +202,48 @@ async fn the_stop_route_and_period_filters_narrow_the_summary(app: Application) 
 }
 
 #[laravel::test]
+async fn a_period_that_ends_before_it_starts_loses_its_end(app: Application) {
+    Stop::factory().create().await.unwrap();
+    app.travel_to(sao_paulo("2026-12-08T12:00:00"));
+
+    app.get("/delays?from=2026-12-05&to=2026-12-01")
+        .await
+        .assert_inertia()
+        .equals("filters.from", "2026-12-05")
+        .equals("filters.to", "2026-12-08")
+        .etc();
+}
+
+#[laravel::test]
+async fn a_period_over_366_days_loses_its_end_but_366_days_is_allowed(app: Application) {
+    Stop::factory().create().await.unwrap();
+    app.travel_to(sao_paulo("2026-12-08T12:00:00"));
+
+    app.get("/delays?from=2025-12-01&to=2026-12-07")
+        .await
+        .assert_inertia()
+        .equals("filters.to", "2026-12-08")
+        .etc();
+    app.get("/delays?from=2025-12-02&to=2026-12-03")
+        .await
+        .assert_inertia()
+        .equals("filters.to", "2026-12-03")
+        .etc();
+}
+
+#[laravel::test]
+async fn the_default_start_is_four_weeks_before_a_given_end(app: Application) {
+    Stop::factory().create().await.unwrap();
+    app.travel_to(sao_paulo("2026-12-08T12:00:00"));
+
+    app.get("/delays?to=2026-06-30")
+        .await
+        .assert_inertia()
+        .equals("filters.from", "2026-06-03")
+        .etc();
+}
+
+#[laravel::test]
 async fn it_answers_empty_when_the_period_has_no_passages(app: Application) {
     Stop::factory().create().await.unwrap();
     app.travel_to(sao_paulo("2026-12-08T12:00:00"));
