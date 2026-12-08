@@ -210,7 +210,7 @@ fn bus_of(details: &TripDetails, departure: &Departure, now: Timestamp) -> Optio
         lng: vehicle.lng,
         heading: vehicle.heading,
         position_at: vehicle.position_at,
-        age_seconds: now.diff_in_seconds(&vehicle.position_at).max(0),
+        age_seconds: vehicle.position_at.diff_in_seconds(&now).max(0),
     })
 }
 
