@@ -2,7 +2,7 @@ mod common;
 
 use app::models::{Outcome, SourceRequest};
 use app::seeders;
-use common::{departures_920652, sao_paulo, trip_details_3172899};
+use common::{assigned, board, departures_920652, live, sao_paulo, trip_details_3172899};
 use laravel::http::client;
 use laravel::testing::prelude::*;
 use laravel::time::ZonedDateTime;
@@ -88,41 +88,10 @@ async fn an_assigned_bus_has_no_bus_on_the_map(app: Application) {
 #[laravel::test]
 async fn without_a_trip_the_map_skips_an_assigned_bus_for_a_live_one(app: Application) {
     app.seed(seeders::initial_stop).await;
-    let departure = |trip: &str, time: &str, vehicle: &str, vehicle_stop_sequence: i32| {
-        json!({
-            "tripFeedId": trip,
-            "time": time,
-            "nextDay": false,
-            "wa": false,
-            "extra": false,
-            "vehicleId": vehicle,
-            "gpsTime": "09:34:44",
-            "bearing": 89,
-            "stopSequence": vehicle_stop_sequence,
-            "delay": 0,
-        })
-    };
-    let board = json!({
-        "stopName": "Avenida Governador Ivo Silveira ",
-        "time": 0,
-        "tzOffset": -3,
-        "trips": [{
-            "tripId": 3172899,
-            "headsign": "TICEN",
-            "directionId": 0,
-            "routeId": 1,
-            "shortName": "670",
-            "longName": "Monte Cristo",
-            "color": "#27ae60",
-            "ac": false,
-            "stopSequence": 22,
-            "departures": [
-                departure(ASSIGNED_TRIP, "09:50:00", "4416", -1),
-                departure(LIVE_TRIP, "10:00:00", "23340", 19),
-            ],
-        }],
-        "alerts": [],
-    });
+    let board = board(vec![
+        assigned(ASSIGNED_TRIP, "09:50:00", "4416"),
+        live(LIVE_TRIP, "10:00:00", false, "09:34:44", 19),
+    ]);
     let _http = client::fake()
         .with("mobilibus.com/api/departures*", board)
         .with("mobilibus.com/api/trip-details*", trip_details_with_live_bus());

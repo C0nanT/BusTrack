@@ -3,7 +3,7 @@ mod common;
 use app::console::collect_departures;
 use app::models::{FailureReason, Outcome, Prediction, SourceRequest, Stop, Trigger};
 use app::seeders;
-use common::{departures_920652, departures_calls, fake_source, sao_paulo};
+use common::{board, departures_920652, departures_calls, fake_source, sao_paulo, scheduled};
 use laravel::http::client;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -93,6 +93,29 @@ async fn an_assigned_bus_is_recorded_as_not_live_with_its_vehicle(app: Applicati
     assert_eq!(
         assigned.scheduled_at,
         Some(sao_paulo(&format!("{TUESDAY}T10:05:14")).timestamp())
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_departure_with_a_gps_time_but_no_vehicle_is_recorded_as_scheduled(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::initial_stop).await;
+    let mut departure = scheduled("3172899S700449P100700", "11:30:00");
+    departure["gpsTime"] = json!("11:00:00");
+    let _http = client::fake()
+        .with("mobilibus.com/api/departures*", board(vec![departure]))
+        .prevent_stray_requests();
+    app.travel_to(sao_paulo(&format!("{TUESDAY}T11:05:00")));
+
+    collect_departures().await?;
+
+    let prediction = Prediction::query().first().await?.unwrap();
+    assert!(!prediction.live);
+    assert_eq!(prediction.vehicle_id, None);
+    assert_eq!(
+        prediction.scheduled_at,
+        Some(sao_paulo(&format!("{TUESDAY}T11:30:00")).timestamp())
     );
 
     Ok(())

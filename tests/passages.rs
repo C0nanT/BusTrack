@@ -3,7 +3,7 @@ mod common;
 use app::console::collect_departures;
 use app::models::{Passage, PassageOrigin, PassageStatus, Stop};
 use app::seeders;
-use common::sao_paulo;
+use common::{board, live, sao_paulo, scheduled};
 use laravel::db::Json;
 use laravel::http::client;
 use laravel::model::create;
@@ -15,48 +15,6 @@ use serde_json::Value;
 const TRIP: &str = "3172899S700449P104500";
 const OTHER_TRIP: &str = "121334S700449P110700";
 const LIVE_TRIP: &str = "3172899S700449P103500";
-const STOP_SEQUENCE: i32 = 22;
-
-fn board(departures: Vec<Value>) -> Value {
-    json!({
-        "stopName": "Avenida Governador Ivo Silveira ",
-        "time": 0,
-        "tzOffset": -3,
-        "trips": [{
-            "tripId": 3172899,
-            "headsign": "TICEN",
-            "directionId": 0,
-            "routeId": 1,
-            "shortName": "670",
-            "longName": "Monte Cristo",
-            "color": "#27ae60",
-            "ac": false,
-            "stopSequence": STOP_SEQUENCE,
-            "departures": departures,
-        }],
-        "alerts": [],
-    })
-}
-
-fn live(trip: &str, time: &str, next_day: bool, gps_time: &str, vehicle_stop_sequence: i32) -> Value {
-    json!({
-        "tripFeedId": trip,
-        "time": time,
-        "nextDay": next_day,
-        "wa": false,
-        "extra": false,
-        "positionAge": 10,
-        "vehicleId": "23340",
-        "gpsTime": gps_time,
-        "bearing": 89,
-        "stopSequence": vehicle_stop_sequence,
-        "delay": 0,
-    })
-}
-
-fn scheduled(trip: &str, time: &str) -> Value {
-    json!({ "tripFeedId": trip, "time": time, "nextDay": false, "wa": true, "extra": false })
-}
 
 /// Serves each board in turn, then keeps serving the last one.
 fn source(boards: Vec<Value>) -> client::HttpFake {

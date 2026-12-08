@@ -78,16 +78,10 @@ export default function Index({ stops, map }: Props) {
     );
 }
 
-const mapNotices: Record<DepartureStatus, string> = {
-    live: 'posição do ônibus indisponível',
-    assigned: 'ônibus ainda não iniciou esta viagem',
-    scheduled: 'sem posição: horário de tabela',
-};
-
-const statusLabels: Record<DepartureStatus, string> = {
-    live: 'ao vivo',
-    assigned: 'ônibus definido',
-    scheduled: 'horário de tabela',
+const statuses: Record<DepartureStatus, { label: string; notice: string; weight: string }> = {
+    live: { label: 'ao vivo', notice: 'posição do ônibus indisponível', weight: 'font-medium' },
+    assigned: { label: 'ônibus definido', notice: 'ônibus ainda não iniciou esta viagem', weight: 'font-normal' },
+    scheduled: { label: 'horário de tabela', notice: 'sem posição: horário de tabela', weight: 'font-normal' },
 };
 
 function MapPanel({ map }: { map: TripMap }) {
@@ -113,7 +107,7 @@ function MapPanel({ map }: { map: TripMap }) {
                     </Suspense>
                 )}
             </div>
-            {map.bus === null && <p className="text-sm text-zinc-500">{mapNotices[map.status]}</p>}
+            {map.bus === null && <p className="text-sm text-zinc-500">{statuses[map.status].notice}</p>}
         </div>
     );
 }
@@ -205,7 +199,7 @@ const tones = {
         action: 'text-emerald-50',
         live: 'bg-white text-emerald-700',
         assigned: 'bg-emerald-700 text-emerald-100 ring-1 ring-emerald-200',
-        table: 'bg-emerald-700 text-white',
+        scheduled: 'bg-emerald-700 text-white',
     },
     regular: {
         card: 'bg-white',
@@ -215,7 +209,7 @@ const tones = {
         action: 'text-zinc-500',
         live: 'bg-emerald-100 text-emerald-800',
         assigned: 'border border-zinc-300 bg-white text-zinc-500',
-        table: 'bg-zinc-100 text-zinc-600',
+        scheduled: 'bg-zinc-100 text-zinc-600',
     },
 };
 
@@ -235,11 +229,7 @@ function ArrivalCard({
     onPassed: () => void;
 }) {
     const tone = tones[highlighted ? 'highlighted' : 'regular'];
-    const statusTone: Record<DepartureStatus, string> = {
-        live: tone.live,
-        assigned: tone.assigned,
-        scheduled: tone.table,
-    };
+    const status = statuses[arrival.status];
     const actions = [
         { label: 'Esconder linha', onClick: onHide },
         { label: 'Passou agora', onClick: onPassed },
@@ -265,10 +255,8 @@ function ArrivalCard({
             </div>
             <div className="flex shrink-0 flex-col items-end">
                 <p className={tone.minutes}>{arrival.minutes} min</p>
-                <span
-                    className={`rounded-full px-2 py-0.5 text-sm ${arrival.status === 'live' ? 'font-medium' : 'font-normal'} ${statusTone[arrival.status]}`}
-                >
-                    {statusLabels[arrival.status]}
+                <span className={`rounded-full px-2 py-0.5 text-sm ${status.weight} ${tone[arrival.status]}`}>
+                    {status.label}
                 </span>
                 {actions.map(({ label, onClick }) => (
                     <button

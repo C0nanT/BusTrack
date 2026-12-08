@@ -43,7 +43,6 @@ pub struct Departure {
     pub route_long_name: String,
     pub headsign: String,
     pub expected_at: Timestamp,
-    pub live: bool,
     pub vehicle_id: Option<String>,
     pub gps_at: Option<Timestamp>,
     /// Position of this stop along the trip.
@@ -69,10 +68,10 @@ pub enum DepartureStatus {
 
 impl Departure {
     pub fn status(&self) -> DepartureStatus {
-        match (self.live, self.vehicle_id.is_some()) {
-            (true, _) => DepartureStatus::Live,
-            (false, true) => DepartureStatus::Assigned,
-            (false, false) => DepartureStatus::Scheduled,
+        match (&self.vehicle_id, self.vehicle_stop_sequence) {
+            (None, _) => DepartureStatus::Scheduled,
+            (Some(_), Some(NOT_STARTED)) => DepartureStatus::Assigned,
+            (Some(_), _) => DepartureStatus::Live,
         }
     }
 }
@@ -328,14 +327,15 @@ async fn record_predictions(observation: &Observation, departures: &[Departure])
     }
 
     let rows = departures.iter().map(|departure| {
+        let live = departure.status() == DepartureStatus::Live;
         row!(Prediction {
             stop_id: observation.stop_id,
             source_request_id: observation.source_request_id,
             trip_feed_id: departure.trip_feed_id.clone(),
             route_short_name: departure.route_short_name.clone(),
-            scheduled_at: (!departure.live).then_some(departure.expected_at),
+            scheduled_at: (!live).then_some(departure.expected_at),
             expected_at: departure.expected_at,
-            live: departure.live,
+            live,
             vehicle_id: departure.vehicle_id.clone(),
             gps_at: departure.gps_at,
             stop_sequence: Some(departure.stop_sequence),
@@ -378,8 +378,6 @@ fn departures_from(board: Board) -> laravel::Result<Vec<Departure>> {
                 route_long_name: trip.long_name.clone(),
                 headsign: trip.headsign.clone(),
                 expected_at: date.to_datetime(departure.time).in_tz(TIMEZONE)?.timestamp(),
-                live: (departure.vehicle_id.is_some() || departure.gps_time.is_some())
-                    && departure.stop_sequence != Some(NOT_STARTED),
                 vehicle_id: departure.vehicle_id,
                 gps_at: match departure.gps_time {
                     Some(time) => Some(last_fix_at(&now, time)?),

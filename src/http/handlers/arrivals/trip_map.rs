@@ -48,7 +48,11 @@ struct Bus {
 pub fn choose(listed: Vec<ListedDeparture>, requested: Option<&str>) -> Option<ListedDeparture> {
     let position = requested
         .and_then(|trip| listed.iter().position(|item| item.departure.trip_feed_id == trip))
-        .or_else(|| listed.iter().position(|item| item.departure.live))
+        .or_else(|| {
+            listed
+                .iter()
+                .position(|item| item.departure.status() == DepartureStatus::Live)
+        })
         .unwrap_or(0);
 
     listed.into_iter().nth(position)
@@ -98,7 +102,7 @@ fn stop_position(details: &TripDetails, source_stop_id: i64) -> Option<Coordinat
 }
 
 fn bus_of(details: &TripDetails, departure: &Departure, now: Timestamp) -> Option<Bus> {
-    if !departure.live {
+    if departure.status() != DepartureStatus::Live {
         return None;
     }
     let vehicle_id = departure.vehicle_id.as_deref()?;

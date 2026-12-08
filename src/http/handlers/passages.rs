@@ -7,7 +7,7 @@ use laravel::validation::invalid;
 use serde::Serialize;
 
 use crate::models::{Passage, PassageOrigin, PassageStatus, Prediction, Stop, Trigger, TripRef};
-use crate::services::mobilibus::{Mobilibus, TIMEZONE};
+use crate::services::mobilibus::{DepartureStatus, Mobilibus, TIMEZONE};
 
 const PER_PAGE: u64 = 25;
 
@@ -250,14 +250,17 @@ async fn closest_trip(
         .await?
         .into_iter()
         .filter(|departure| departure.route_short_name == route_short_name)
-        .map(|departure| Candidate {
-            ranked_at: departure.expected_at,
-            trip: TripRef {
-                trip_feed_id: departure.trip_feed_id,
-                route_short_name: departure.route_short_name,
-                operating_on: departure.operating_on,
-                scheduled_at: (!departure.live).then_some(departure.expected_at),
-            },
+        .map(|departure| {
+            let live = departure.status() == DepartureStatus::Live;
+            Candidate {
+                ranked_at: departure.expected_at,
+                trip: TripRef {
+                    trip_feed_id: departure.trip_feed_id,
+                    route_short_name: departure.route_short_name,
+                    operating_on: departure.operating_on,
+                    scheduled_at: (!live).then_some(departure.expected_at),
+                },
+            }
         })
         .collect();
 
