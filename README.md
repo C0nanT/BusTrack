@@ -1,4 +1,4 @@
-# Bus Track (POC)
+# Bus Track (MVP)
 
 **Acompanhamento de ônibus em tempo real com histórico de atrasos: previsões da Mobilibus, coleta automática e análise de pontualidade por linha e horário.**
 
@@ -9,7 +9,7 @@
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
-![Status](https://img.shields.io/badge/status-POC-orange)
+![Status](https://img.shields.io/badge/status-MVP-orange)
 
 ## O que o projeto faz
 
