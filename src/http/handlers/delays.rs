@@ -1,3 +1,4 @@
+mod slots;
 mod summary;
 mod trips;
 
@@ -75,6 +76,7 @@ pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
             routes,
             filters,
             summary => summary::by_route(&trips),
+            slots => slots::by_route_and_slot(&trips),
         },
     ))
 }
