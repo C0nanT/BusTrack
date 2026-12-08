@@ -9,6 +9,7 @@ export interface Paginated<T> {
 export interface TripMap {
     tripFeedId: string;
     color: string;
+    live: boolean;
     failed: boolean;
     path: [number, number][];
     stop: { lat: number; lng: number } | null;

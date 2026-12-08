@@ -30,3 +30,10 @@ pub fn departures_calls(http: &laravel::http::client::HttpFake) -> usize {
         .filter(|request| request.url().contains("mobilibus.com/api/departures"))
         .count()
 }
+
+/// A fake source answering the departures board and the trip details with the captured fixtures.
+pub fn fake_source() -> laravel::http::client::HttpFake {
+    laravel::http::client::fake()
+        .with("mobilibus.com/api/departures*", departures_920652())
+        .with("mobilibus.com/api/trip-details*", trip_details_3172899())
+}
