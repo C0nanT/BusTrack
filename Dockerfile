@@ -22,7 +22,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/build \
     --mount=type=cache,target=/app/target \
     cargo build --release \
-    && cp target/release/BusTrack /usr/local/bin/bustrack
+    && cp target/release/bus-track /usr/local/bin/bus-track
 
 FROM debian:bookworm-slim
 ENV TZ=America/Sao_Paulo \
@@ -40,7 +40,7 @@ RUN groupadd --gid "${GID}" app \
     && useradd --uid "${UID}" --gid "${GID}" --no-create-home --shell /usr/sbin/nologin app
 
 WORKDIR /app
-COPY --from=binary /usr/local/bin/bustrack /usr/local/bin/bustrack
+COPY --from=binary /usr/local/bin/bus-track /usr/local/bin/bus-track
 COPY public/ public/
 COPY --from=assets /app/public/build/ public/build/
 COPY resources/views/ resources/views/
@@ -48,4 +48,4 @@ COPY --chown=app:app storage/ storage/
 
 USER app
 EXPOSE 8000
-CMD ["bustrack", "serve"]
+CMD ["bus-track", "serve"]

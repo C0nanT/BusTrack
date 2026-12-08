@@ -2,7 +2,7 @@
 # Settings come from `.env`; the values under `environment` win over it inside the containers.
 
 x-app: &app
-    image: bustrack:local
+    image: bus-track:local
     restart: unless-stopped
     env_file: .env
     environment:
@@ -40,7 +40,7 @@ services:
         <<: *app
         build: .
         restart: 'no'
-        command: ['bustrack', 'migrate', '--force']
+        command: ['bus-track', 'migrate', '--force']
         depends_on:
             postgres:
                 condition: service_healthy
@@ -60,12 +60,12 @@ services:
     queue:
         <<: *app
         pull_policy: never
-        command: ['bustrack', 'queue:work']
+        command: ['bus-track', 'queue:work']
 
     scheduler:
         <<: *app
         pull_policy: never
-        command: ['bustrack', 'schedule:work']
+        command: ['bus-track', 'schedule:work']
 
 volumes:
     postgres-data:
