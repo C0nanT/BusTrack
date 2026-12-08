@@ -13,6 +13,7 @@ use crate::models::{FailureReason, Outcome, Prediction, SourceRequest, Stop, Tri
 pub const TIMEZONE: &str = "America/Sao_Paulo";
 const ENDPOINT: &str = "https://mobilibus.com/api/departures";
 const STOPS_ENDPOINT: &str = "https://mobilibus.com/api/stops";
+const TRIP_DETAILS_ENDPOINT: &str = "https://mobilibus.com/api/trip-details";
 
 /// Map tiles (zoom 14 indices) covering Florianópolis, scanned to find a stop by its code.
 const TILE_COLUMNS: std::ops::RangeInclusive<u32> = 5978..=5981;
@@ -35,7 +36,9 @@ pub struct FoundStop {
 /// A predicted arrival of one scheduled trip at a stop.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Departure {
+    pub trip_id: i64,
     pub trip_feed_id: String,
+    pub color: String,
     pub route_short_name: String,
     pub route_long_name: String,
     pub headsign: String,
@@ -51,6 +54,32 @@ pub struct Departure {
     pub operating_on: Date,
 }
 
+/// The route, stops and buses of one trip, as the source describes them.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct TripDetails {
+    /// The route as `[lat, lng]` points.
+    pub path: Vec<[f64; 2]>,
+    pub stops: Vec<TripStop>,
+    pub vehicles: Vec<TripVehicle>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct TripStop {
+    pub stop_id: i64,
+    pub lat: f64,
+    pub lng: f64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct TripVehicle {
+    pub vehicle_id: String,
+    pub lat: f64,
+    pub lng: f64,
+    pub heading: i32,
+    pub position_at: Timestamp,
+}
+
+#[derive(Clone)]
 pub struct Mobilibus {
     http: Client,
 }
@@ -118,6 +147,27 @@ impl Mobilibus {
         cache::put(&key, &recent, 30.seconds()).await?;
 
         Ok(recent.departures)
+    }
+
+    /// Details of a trip, reusing a successful query made in the last 30 seconds; `None` when the source failed.
+    pub async fn trip_details(&self, project_id: i32, trip_id: i64) -> laravel::Result<Option<TripDetails>> {
+        let key = format!("trip-details:{trip_id}");
+        if let Some(details) = cache::get::<TripDetails>(&key).await? {
+            return Ok(Some(details));
+        }
+
+        let query = [("project_id", project_id.to_string()), ("trip_id", trip_id.to_string())];
+        let (_, raw) = self
+            .call::<RawTripDetails>(None, Trigger::Adhoc, TRIP_DETAILS_ENDPOINT, query)
+            .await?;
+        let Some(raw) = raw else {
+            return Ok(None);
+        };
+
+        let details = raw.into_details()?;
+        cache::put(&key, &details, 30.seconds()).await?;
+
+        Ok(Some(details))
     }
 
     /// Departures of a stop that is not registered yet; `None` when the source failed.
@@ -219,6 +269,8 @@ trait Answer: DeserializeOwned {
 
 impl Answer for Vec<FoundStop> {}
 
+impl Answer for RawTripDetails {}
+
 impl Answer for Board {
     fn trips_count(&self) -> Option<i32> {
         Some(self.trips.iter().map(|trip| trip.departures.len() as i32).sum())
@@ -289,6 +341,8 @@ fn departures_from(board: Board) -> laravel::Result<Vec<Departure>> {
             let operating_on = operating_day(&departure.trip_feed_id, date, departure.time)?;
 
             departures.push(Departure {
+                trip_id: trip.trip_id,
+                color: trip.color.clone(),
                 trip_feed_id: departure.trip_feed_id,
                 route_short_name: trip.short_name.clone(),
                 route_long_name: trip.long_name.clone(),
@@ -349,6 +403,8 @@ struct Board {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Trip {
+    trip_id: i64,
+    color: String,
     headsign: String,
     short_name: String,
     long_name: String,
@@ -365,4 +421,92 @@ struct RawDeparture {
     vehicle_id: Option<String>,
     gps_time: Option<Time>,
     stop_sequence: Option<i32>,
+}
+
+#[derive(Deserialize)]
+struct RawTripDetails {
+    shape: String,
+    stops: Vec<RawTripStop>,
+    vehicles: Vec<RawVehicle>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawTripStop {
+    stop_id: i64,
+    lat: f64,
+    lng: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawVehicle {
+    vehicle_id: String,
+    position_time: String,
+    lat: f64,
+    lng: f64,
+    heading: i32,
+}
+
+impl RawTripDetails {
+    fn into_details(self) -> laravel::Result<TripDetails> {
+        let vehicles = self
+            .vehicles
+            .into_iter()
+            .map(|vehicle| {
+                Ok(TripVehicle {
+                    position_at: local_position_time(&vehicle.position_time)?,
+                    vehicle_id: vehicle.vehicle_id,
+                    lat: vehicle.lat,
+                    lng: vehicle.lng,
+                    heading: vehicle.heading,
+                })
+            })
+            .collect::<laravel::Result<_>>()?;
+
+        Ok(TripDetails {
+            path: decode_polyline(&self.shape),
+            stops: self
+                .stops
+                .into_iter()
+                .map(|stop| TripStop {
+                    stop_id: stop.stop_id,
+                    lat: stop.lat,
+                    lng: stop.lng,
+                })
+                .collect(),
+            vehicles,
+        })
+    }
+}
+
+/// The source marks the position time with a `Z` but it is São Paulo wall-clock time, not UTC.
+fn local_position_time(text: &str) -> laravel::Result<Timestamp> {
+    let local: laravel::time::civil::DateTime = text.trim_end_matches('Z').parse()?;
+    Ok(local.in_tz(TIMEZONE)?.timestamp())
+}
+
+/// Decodes a Google-format encoded polyline (precision 5) into `[lat, lng]` points.
+fn decode_polyline(encoded: &str) -> Vec<[f64; 2]> {
+    let mut bytes = encoded.bytes();
+    let mut next_delta = move || -> Option<i64> {
+        let (mut value, mut shift) = (0i64, 0);
+        loop {
+            let chunk = i64::from(bytes.next()?) - 63;
+            value |= (chunk & 0x1f) << shift;
+            shift += 5;
+            if chunk < 0x20 {
+                return Some(if value & 1 == 1 { !(value >> 1) } else { value >> 1 });
+            }
+        }
+    };
+
+    let (mut lat, mut lng) = (0i64, 0i64);
+    let mut points = Vec::new();
+    while let (Some(dlat), Some(dlng)) = (next_delta(), next_delta()) {
+        lat += dlat;
+        lng += dlng;
+        points.push([lat as f64 / 1e5, lng as f64 / 1e5]);
+    }
+    points
 }
