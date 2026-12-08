@@ -83,7 +83,7 @@ pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
             filters,
             summary => summary::by_route(&trips),
             weekly => weekly::by_week(&trips),
-            live_reliability,
+            liveReliability => live_reliability,
             slots => slots::by_route_and_slot(&trips),
         },
     ))

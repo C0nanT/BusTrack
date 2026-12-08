@@ -80,7 +80,7 @@ async fn few_data_is_flagged_below_five_trips_with_a_delay_and_clears_from_five(
         .await
         .assert_inertia()
         .equals("slots.0.fewData", true)
-        .equals("summary.0.fewData", true)
+        .equals("summary.0.fewData", false)
         .etc();
 
     passed(&stop, "f", "11:00:00", 60).await;

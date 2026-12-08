@@ -10,6 +10,7 @@ const SLOT_MINUTES: i8 = 15;
 
 /// One route's trips scheduled within one 15-minute slot of the day.
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Slot {
     route: String,
     /// Start of the slot in São Paulo time, like `11:15`.
