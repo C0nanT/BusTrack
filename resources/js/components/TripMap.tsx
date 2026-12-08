@@ -1,12 +1,17 @@
 import 'leaflet/dist/leaflet.css';
+import 'maplibre-gl/dist/maplibre-gl.css';
 
+import { maplibreGL } from '@maplibre/maplibre-gl-leaflet';
 import L from 'leaflet';
 import { useEffect } from 'react';
-import { CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
+import { CircleMarker, MapContainer, Marker, Polyline, Tooltip, useMap } from 'react-leaflet';
 
 import type { TripMap as TripMapData } from '../types';
 
 const DEFAULT_COLOR = '#2563eb';
+const BASEMAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
+const BASEMAP_ATTRIBUTION =
+    '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
 
 const busIcon = (color: string, heading: number) =>
     L.divIcon({
@@ -15,6 +20,35 @@ const busIcon = (color: string, heading: number) =>
         iconAnchor: [14, 14],
         html: `<svg width="28" height="28" viewBox="0 0 28 28" style="transform:rotate(${heading}deg)"><path d="M14 2 L24 25 L14 19 L4 25 Z" fill="${color}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>`,
     });
+
+function VectorBasemap() {
+    const leaflet = useMap();
+
+    useEffect(() => {
+        // Layer lives in Leaflet's tile pane, below the route and marker overlays.
+        const layer = maplibreGL({ style: BASEMAP_STYLE, attributionControl: false });
+        const gl = layer.getMaplibreMap();
+
+        // Keep only the road/water drawing: drop labels, POI icons and shields.
+        gl.once('load', () => {
+            for (const { id, type } of gl.getStyle().layers) {
+                if (type === 'symbol') {
+                    gl.setLayoutProperty(id, 'visibility', 'none');
+                }
+            }
+        });
+
+        leaflet.attributionControl.addAttribution(BASEMAP_ATTRIBUTION);
+        layer.addTo(leaflet);
+
+        return () => {
+            leaflet.attributionControl.removeAttribution(BASEMAP_ATTRIBUTION);
+            layer.remove();
+        };
+    }, [leaflet]);
+
+    return null;
+}
 
 function FitTrip({ map }: { map: TripMapData }) {
     const leaflet = useMap();
@@ -45,12 +79,7 @@ export default function TripMap({ map }: { map: TripMapData }) {
 
     return (
         <MapContainer center={[-27.59, -48.55]} zoom={13} className="h-full w-full">
-            <TileLayer
-                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-                url="https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png"
-                subdomains="abcd"
-                maxZoom={20}
-            />
+            <VectorBasemap />
             {map.path.length > 0 && <Polyline positions={map.path} pathOptions={{ color, weight: 6 }} />}
             {map.stop && (
                 <CircleMarker
