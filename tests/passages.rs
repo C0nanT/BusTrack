@@ -145,6 +145,32 @@ async fn a_live_trip_that_leaves_the_response_after_its_expected_time_has_passed
 }
 
 #[laravel::test]
+async fn a_trip_seen_only_as_an_assigned_bus_is_never_passed_by_the_gps(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::initial_stop).await;
+    let without_trip = board(vec![scheduled(OTHER_TRIP, "11:27:04")]);
+    let _http = source(vec![
+        board(vec![live(TRIP, "11:03:00", false, "10:59:50", -1)]),
+        board(vec![live(TRIP, "11:03:00", false, "11:01:50", -1)]),
+        without_trip.clone(),
+        without_trip,
+    ]);
+
+    collect_at(&app, sao_paulo("2026-12-08T11:00:00")).await?;
+    collect_at(&app, sao_paulo("2026-12-08T11:02:00")).await?;
+    collect_at(&app, sao_paulo("2026-12-08T11:05:00")).await?;
+    assert_eq!(Passage::query().count().await?, 0);
+
+    collect_at(&app, sao_paulo("2026-12-08T11:34:00")).await?;
+
+    let passage = Passage::query().first().await?.unwrap();
+    assert_eq!(passage.trip_feed_id, TRIP);
+    assert_eq!(passage.status, PassageStatus::NoData);
+    assert_eq!(passage.passed_at, None);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_timetable_only_trip_has_no_data_thirty_minutes_after_its_scheduled_time(
     app: Application,
 ) -> laravel::Result<()> {

@@ -61,7 +61,7 @@ async fn showing_a_hidden_line_brings_it_back(app: Application) -> laravel::Resu
         .assert_inertia()
         .equals("stops.0.arrivals.0.routeShortName", "670")
         .equals("stops.0.arrivals.0.minutes", 3)
-        .equals("stops.0.arrivals.0.live", true)
+        .equals("stops.0.arrivals.0.status", "live")
         .has_count("stops.0.hiddenRoutes", 0);
 
     Ok(())

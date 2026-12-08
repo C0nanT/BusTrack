@@ -4,7 +4,7 @@ use laravel::time::{Dates, Timestamp};
 use serde::Serialize;
 
 use crate::models::{HiddenRoute, Outcome, SourceRequest, Stop, Trigger};
-use crate::services::mobilibus::{Departure, Mobilibus, TIMEZONE};
+use crate::services::mobilibus::{Departure, DepartureStatus, Mobilibus, TIMEZONE};
 
 mod trip_map;
 
@@ -48,7 +48,7 @@ struct Arrival {
     route_long_name: String,
     expected_at: Timestamp,
     minutes: i64,
-    live: bool,
+    status: DepartureStatus,
 }
 
 #[laravel::query]
@@ -157,11 +157,11 @@ impl Arrival {
     fn from(departure: Departure, now: Timestamp) -> Self {
         Self {
             minutes: now.diff_in_minutes(&departure.expected_at),
+            status: departure.status(),
             trip_feed_id: departure.trip_feed_id,
             route_short_name: departure.route_short_name,
             route_long_name: departure.route_long_name,
             expected_at: departure.expected_at,
-            live: departure.live,
         }
     }
 }

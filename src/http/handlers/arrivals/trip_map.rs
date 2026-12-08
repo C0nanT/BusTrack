@@ -1,7 +1,7 @@
 use laravel::time::{Dates, Timestamp};
 use serde::Serialize;
 
-use crate::services::mobilibus::{Departure, Mobilibus, TripDetails};
+use crate::services::mobilibus::{Departure, DepartureStatus, Mobilibus, TripDetails};
 
 /// A list item the map may show, with the stop it belongs to.
 pub struct ListedDeparture {
@@ -16,14 +16,14 @@ pub struct ListedDeparture {
 pub struct TripMap {
     trip_feed_id: String,
     color: String,
-    /// Whether the list item is live, to tell a missing bus from a scheduled trip.
-    live: bool,
+    /// Tells a missing bus from a trip no bus has started.
+    status: DepartureStatus,
     /// The source could not describe the trip; the other fields are empty.
     failed: bool,
     /// `[lat, lng]` points of the route.
     path: Vec<[f64; 2]>,
     stop: Option<Coordinates>,
-    /// Absent for a scheduled trip, or when the source does not list the vehicle.
+    /// Absent unless the trip is live, or when the source does not list the vehicle.
     bus: Option<Bus>,
 }
 
@@ -61,13 +61,13 @@ pub async fn load(mobilibus: &Mobilibus, item: ListedDeparture, now: Timestamp) 
         departure,
     } = item;
     let details = mobilibus.trip_details(project_id, departure.trip_id).await?;
-    let live = departure.live;
+    let status = departure.status();
 
     let Some(details) = details else {
         return Ok(TripMap {
             trip_feed_id: departure.trip_feed_id,
             color: departure.color,
-            live,
+            status,
             failed: true,
             path: Vec::new(),
             stop: None,
@@ -82,7 +82,7 @@ pub async fn load(mobilibus: &Mobilibus, item: ListedDeparture, now: Timestamp) 
         failed: false,
         trip_feed_id: departure.trip_feed_id,
         color: departure.color,
-        live,
+        status,
     })
 }
 
@@ -98,6 +98,9 @@ fn stop_position(details: &TripDetails, source_stop_id: i64) -> Option<Coordinat
 }
 
 fn bus_of(details: &TripDetails, departure: &Departure, now: Timestamp) -> Option<Bus> {
+    if !departure.live {
+        return None;
+    }
     let vehicle_id = departure.vehicle_id.as_deref()?;
     let vehicle = details
         .vehicles
