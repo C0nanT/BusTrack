@@ -164,10 +164,13 @@ impl Mobilibus {
         fetched_at.diff_in_seconds(&laravel::now().timestamp()) < self.reuse_seconds
     }
 
-    /// Departures for the stop, reusing a recent successful query.
-    /// When the source fails the failure is recorded and the list comes back empty.
-    pub async fn departures(&self, stop: &Stop, trigger: Trigger) -> laravel::Result<Vec<Departure>> {
-        let network = stop.network();
+    /// Departures of the stop in one network, reusing a recent successful query of that network.
+    /// When the source fails the failure is recorded and the list comes back empty,
+    /// as it does for a network the stop has no stop in.
+    pub async fn departures(&self, stop: &Stop, network: Network, trigger: Trigger) -> laravel::Result<Vec<Departure>> {
+        let Some(source_stop_id) = stop.source_stop_id_on(network) else {
+            return Ok(Vec::new());
+        };
         let key = format!("departures:{}:{}", stop.id, network.project_id());
         if let Some(recent) = cache::get::<RecentQuery>(&key).await?
             && self.reuses(recent.fetched_at)
@@ -191,7 +194,7 @@ impl Mobilibus {
                 network,
                 trigger,
                 ENDPOINT,
-                board_query(network, stop.source_stop_id),
+                board_query(network, source_stop_id),
             )
             .await?;
         let Some(board) = board else {

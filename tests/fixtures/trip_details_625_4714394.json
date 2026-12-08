@@ -1,0 +1,547 @@
+{
+    "tripName": "Aririu/Florianópolis via Ponte do Imaruim/São José/Ivo Silveira",
+    "routeName": "0355 - Aririu/Florianópolis via Centro de Palhoça/Ponte do Imaruim/São José/Ivo Silveira",
+    "shape": "hb}gD~dehHQk@cAyBiCgFq@sAeAuBUw@I}@KuBOeBKk@KWsAaC}@eBoDgHq@wA[cAGw@?y@Fq@BoA@e@@cAEmBKiDOaGAmBEkBO}BKYSYUY{A}@mAq@o@UaAi@qH{DcB}@IAaASo@?c@Du@Nw@VsAb@mDjAeD`A{ANsC@uBCwAMOCsD_@a@MKK]a@[a@KIkAd@i@As@Gg@Qa@c@AECISOS?QNEJ?DaAPeBWmASyEgAkCw@qIeCiHyB_Bc@sBw@mAk@u@c@{@c@aDmBiBcA}A_Ao@{@mBiDMWcAwCwAeEGSMM{AaBWKm@I_EEwCAsAIsAUaAQs@YwAm@k@Yw@]}@e@g@[eFaDaAi@w@e@g@Ua@EgAC[C_@W_@]Qg@IsACUCa@UaBo@uDa@kCyCgR]yBsBoMIi@iAqHIWi@gAcAgB]k@qAaCeBcDeCyE{@wAiEqIqAmCeBcDoCaFgC{E}ByDkDyFoAeAGEeAg@yEmBqAe@g@YcAs@YYg@s@aAkBs@}@i@g@q@a@{A_AQQWg@qEqHo@cAmBcCg@u@]q@]_AWq@o@qBk@{B]eBk@}BUe@c@]yAgAu@i@yA{@MIs@YyBw@e@Ss@o@{@yAWc@e@mAa@w@WMm@?gANy@NaBPmBDm@C_@E]I_@OmAs@cAu@sCuBmBsAuB}Ai@i@m@a@OGmAOu@K}B[S?]FaBn@gAb@Us@MYOWOMc@Oe@CWBg@NaEbBaAZw@Ra@Be@Ie@Su@k@aAgAiHaLeDmFmAsBoA_C_@y@iBuEuAsDa@aAWa@YYc@]m@k@]c@Wm@G[kAyLAIHG@MMmAWyCG]KSIKIgAIy@SaCJQ?GKsAKgAG_@SYEWUkC_@yDUeCI}A?qBJ}AxAmG~@qDFa@B}@BuBFuEBeAEe@Oe@]_@{Ce@o@Kk@IYMOYG_@La@La@N[Ha@d@cAJ_@Vu@BOB]B_@?eAEa@U{@Wa@]a@_A{@Wa@Wq@S{@Iu@EcA_@wJI_G?qFGuOEwO?uCBc@F[`A}Df@wB|@sDJo@B}@GgAWy@kAeCYi@w@_ByBwEaDqGOUiCgF_AoBWy@Im@QwACk@?g@DWLQPMREx@DpALfAN~AJd@D\\Dn@FjAFtA?N@PDRFPLP\\D\\C\\O\\WPWD_@CUK]WaBeBSSKEKOo@iAaAiBY}@SsAQgCSoEo@wJSyDOeEI}EGmJ?g@@uBHuER}I^gHv@qJDs@R_Bd@qCn@gCj@qBb@sAJSf@{A\\{@b@aA~@iBB_@Ne@BSAOe@qAABIFYJIDIFEB_@^WVc@`@QRMLGD@BFTBJ@DADADCDCDCBGDcA`@yB|@{@^i@RI@G?CAG?EBEBCD?B?F@B@BBBDBFAFEHGJK~Aq@nCgA",
+    "tzOffset": -3,
+    "services": [
+        {
+            "name": "Dias Úteis - Jotur",
+            "days": [false, true, true, true, true, true, false],
+            "departures": [
+                "05:15",
+                "05:50",
+                "06:10",
+                "06:20",
+                "06:35",
+                "06:50",
+                "07:10",
+                "08:00",
+                "08:30",
+                "08:45",
+                "10:40",
+                "11:00",
+                "12:00",
+                "12:15",
+                "12:40",
+                "13:30",
+                "13:55",
+                "14:20",
+                "14:40",
+                "15:00",
+                "16:10",
+                "17:00",
+                "17:20",
+                "17:50",
+                "18:20",
+                "18:50",
+                "19:10",
+                "19:40",
+                "20:15",
+                "21:15"
+            ]
+        },
+        {
+            "name": "Sábados - Jotur",
+            "days": [false, false, false, false, false, false, true],
+            "departures": [
+                "05:25",
+                "06:00",
+                "06:20",
+                "06:45",
+                "07:00",
+                "07:20",
+                "07:53",
+                "08:10",
+                "08:20",
+                "08:45",
+                "09:00",
+                "09:20",
+                "09:45",
+                "10:00",
+                "10:20",
+                "10:45",
+                "11:20",
+                "11:50",
+                "12:20",
+                "13:00",
+                "14:00",
+                "15:00",
+                "16:00",
+                "17:00",
+                "18:00",
+                "19:00",
+                "20:00"
+            ]
+        },
+        {
+            "name": "Domingos - Jotur",
+            "days": [true, false, false, false, false, false, false],
+            "departures": [
+                "06:30",
+                "10:30",
+                "12:30",
+                "14:30",
+                "16:30",
+                "17:00",
+                "17:20",
+                "18:30",
+                "20:00",
+                "21:00",
+                "22:00"
+            ]
+        }
+    ],
+    "stops": [
+        {
+            "stopId": 28455806,
+            "lat": -27.67939316,
+            "lng": -48.69203444,
+            "name": "Ponto inicial do Aririu",
+            "int": 0,
+            "wait": 0
+        },
+        {
+            "stopId": 28455807,
+            "lat": -27.67792,
+            "lng": -48.6897131,
+            "name": "Avenida São Cristóvão, 21-89",
+            "int": 48,
+            "wait": 0
+        },
+        {
+            "stopId": 28456981,
+            "lat": -27.67720156,
+            "lng": -48.68707206,
+            "name": "Avenida Bom Jesus de Nazaré, 2195",
+            "int": 95,
+            "wait": 0
+        },
+        {
+            "stopId": 28456606,
+            "lat": -27.67641922,
+            "lng": -48.68593808,
+            "name": "Avenida Bom Jesus de Nazaré, 2141-2175",
+            "int": 119,
+            "wait": 0
+        },
+        {
+            "stopId": 28456604,
+            "lat": -27.67553441,
+            "lng": -48.68442802,
+            "name": "Avenida Bom Jesus de Nazaré, 1941-1977",
+            "int": 150,
+            "wait": 0
+        },
+        {
+            "stopId": 28457007,
+            "lat": -27.67520171,
+            "lng": -48.68230275,
+            "name": "Avenida Bom Jesus de Nazaré, 1743-1773",
+            "int": 189,
+            "wait": 0
+        },
+        {
+            "stopId": 28457008,
+            "lat": -27.67511159,
+            "lng": -48.68053302,
+            "name": "Avenida Bom Jesus de Nazaré, 1527-1575",
+            "int": 219,
+            "wait": 0
+        },
+        {
+            "stopId": 28457009,
+            "lat": -27.67502029,
+            "lng": -48.67926187,
+            "name": "Avenida Bom Jesus de Nazaré, 1437-1495",
+            "int": 241,
+            "wait": 0
+        },
+        {
+            "stopId": 28456974,
+            "lat": -27.67322622,
+            "lng": -48.67617094,
+            "name": "Ponto inicial Colégio João Silveira (Aririu)",
+            "int": 310,
+            "wait": 0
+        },
+        {
+            "stopId": 28456969,
+            "lat": -27.67112169,
+            "lng": -48.67492803,
+            "name": "Avenida Bom Jesus de Nazaré, 735-951",
+            "int": 355,
+            "wait": 0
+        },
+        {
+            "stopId": 28456972,
+            "lat": -27.66935887,
+            "lng": -48.67528935,
+            "name": "Avenida Bom Jesus de Nazaré, 594",
+            "int": 389,
+            "wait": 0
+        },
+        {
+            "stopId": 28456975,
+            "lat": -27.66720316,
+            "lng": -48.67603255,
+            "name": "Avenida Bom Jesus de Nazaré, 123-333",
+            "int": 432,
+            "wait": 0
+        },
+        {
+            "stopId": 28457040,
+            "lat": -27.66536991,
+            "lng": -48.67593612,
+            "name": "Avenida Bom Jesus de Nazaré, 45-121",
+            "int": 468,
+            "wait": 0
+        },
+        {
+            "stopId": 28456587,
+            "lat": -27.66166132,
+            "lng": -48.67519451,
+            "name": "Ponto inicial de Palhoça",
+            "int": 548,
+            "wait": 0
+        },
+        {
+            "stopId": 28456589,
+            "lat": -27.6593052,
+            "lng": -48.67439825,
+            "name": "Rua Jacob Weingartner, 291-351",
+            "int": 595,
+            "wait": 0
+        },
+        {
+            "stopId": 28456971,
+            "lat": -27.65760997,
+            "lng": -48.67373766,
+            "name": "Rua Jacob Weingartner, 89-135",
+            "int": 629,
+            "wait": 0
+        },
+        {
+            "stopId": 28456628,
+            "lat": -27.65612756,
+            "lng": -48.67311482,
+            "name": "Ponto inicial/final entrada do Rio Grande",
+            "int": 659,
+            "wait": 0
+        },
+        {
+            "stopId": 28456621,
+            "lat": -27.65412979,
+            "lng": -48.67205278,
+            "name": "Rua Vereador Osvaldo de Oliveira, 3913",
+            "int": 702,
+            "wait": 0
+        },
+        {
+            "stopId": 28456491,
+            "lat": -27.65208268,
+            "lng": -48.67058752,
+            "name": "Rua Capitão Augusto Vidal, 3603",
+            "int": 749,
+            "wait": 0
+        },
+        {
+            "stopId": 28456639,
+            "lat": -27.65056768,
+            "lng": -48.66768935,
+            "name": "Rua Capitão Augusto Vidal, 3239",
+            "int": 806,
+            "wait": 0
+        },
+        {
+            "stopId": 28456638,
+            "lat": -27.648761,
+            "lng": -48.66704242,
+            "name": "Rua Vinte e Quatro de Abril, 1-109",
+            "int": 843,
+            "wait": 0
+        },
+        {
+            "stopId": 28456690,
+            "lat": -27.64515254,
+            "lng": -48.66580652,
+            "name": "Rua José Ferreira de Souza, 2-32",
+            "int": 917,
+            "wait": 0
+        },
+        {
+            "stopId": 28456671,
+            "lat": -27.643663,
+            "lng": -48.66480654,
+            "name": "Rua Caetano Silveira de Matos, 14",
+            "int": 950,
+            "wait": 0
+        },
+        {
+            "stopId": 28456633,
+            "lat": -27.64204829,
+            "lng": -48.6634702,
+            "name": "Praça Xv De Novembro, 40",
+            "int": 994,
+            "wait": 0
+        },
+        {
+            "stopId": 28456641,
+            "lat": -27.64151602,
+            "lng": -48.66119744,
+            "name": "Rua João Born, 248-332",
+            "int": 1034,
+            "wait": 0
+        },
+        {
+            "stopId": 28456608,
+            "lat": -27.64075216,
+            "lng": -48.65810762,
+            "name": "Rua João Born, 604-672",
+            "int": 1088,
+            "wait": 0
+        },
+        {
+            "stopId": 28456602,
+            "lat": -27.63998592,
+            "lng": -48.65496843,
+            "name": "Rua João Born, 1299",
+            "int": 1143,
+            "wait": 0
+        },
+        {
+            "stopId": 28456598,
+            "lat": -27.63883878,
+            "lng": -48.65220697,
+            "name": "Avenida Aniceto Zacchi, 1043",
+            "int": 1195,
+            "wait": 0
+        },
+        {
+            "stopId": 28455622,
+            "lat": -27.6379171,
+            "lng": -48.65074329,
+            "name": "Avenida Aniceto Zacchi, 4624",
+            "int": 1225,
+            "wait": 0
+        },
+        {
+            "stopId": 28455764,
+            "lat": -27.63697084,
+            "lng": -48.64919592,
+            "name": "Avenida Aniceto Zacchi, 715",
+            "int": 1257,
+            "wait": 0
+        },
+        {
+            "stopId": 28455763,
+            "lat": -27.6359513,
+            "lng": -48.64750734,
+            "name": "Avenida Aniceto Zacchi, 515",
+            "int": 1292,
+            "wait": 0
+        },
+        {
+            "stopId": 28456941,
+            "lat": -27.63500642,
+            "lng": -48.64597697,
+            "name": "Rua José Peres, 3",
+            "int": 1323,
+            "wait": 0
+        },
+        {
+            "stopId": 28456940,
+            "lat": -27.63360905,
+            "lng": -48.6437624,
+            "name": "Avenida Aniceto Zacchi, 2244-2312",
+            "int": 1369,
+            "wait": 0
+        },
+        {
+            "stopId": 28455761,
+            "lat": -27.63167456,
+            "lng": -48.64119061,
+            "name": "Rua 397, 276-562",
+            "int": 1426,
+            "wait": 0
+        },
+        {
+            "stopId": 28455620,
+            "lat": -27.62792905,
+            "lng": -48.63819257,
+            "name": "Rua Frederico Afonso, 5237",
+            "int": 1516,
+            "wait": 0
+        },
+        {
+            "stopId": 28456968,
+            "lat": -27.62479315,
+            "lng": -48.63402961,
+            "name": "Rua Romanós Goeder, 4509",
+            "int": 1610,
+            "wait": 0
+        },
+        {
+            "stopId": 28456954,
+            "lat": -27.62396782,
+            "lng": -48.63170732,
+            "name": "Rua Frederico Afonso, 4151-4207",
+            "int": 1652,
+            "wait": 0
+        },
+        {
+            "stopId": 28456970,
+            "lat": -27.62241993,
+            "lng": -48.6304161,
+            "name": "Rua Frederico Afonso, 2609-3033",
+            "int": 1688,
+            "wait": 0
+        },
+        {
+            "stopId": 28456951,
+            "lat": -27.6208138,
+            "lng": -48.62923597,
+            "name": "Rua Padre Cunha, 51-285",
+            "int": 1726,
+            "wait": 0
+        },
+        {
+            "stopId": 28456973,
+            "lat": -27.61928489,
+            "lng": -48.62847093,
+            "name": "Rua Padre Cunha, 7-41",
+            "int": 1763,
+            "wait": 0
+        },
+        {
+            "stopId": 28456950,
+            "lat": -27.61610886,
+            "lng": -48.6272884,
+            "name": "Rua Gaspar Neves, 30",
+            "int": 1831,
+            "wait": 0
+        },
+        {
+            "stopId": 28455704,
+            "lat": -27.61189193,
+            "lng": -48.62577543,
+            "name": "Rua Hilário Vieira, 94-104",
+            "int": 1925,
+            "wait": 0
+        },
+        {
+            "stopId": 28455703,
+            "lat": -27.60968119,
+            "lng": -48.62620949,
+            "name": "Avenida Acioni Souza Filho, 232-364",
+            "int": 1970,
+            "wait": 0
+        },
+        {
+            "stopId": 28457201,
+            "lat": -27.60682342,
+            "lng": -48.62351807,
+            "name": "Avenida Acioni Souza Filho, 538-754",
+            "int": 2047,
+            "wait": 0
+        },
+        {
+            "stopId": 28457003,
+            "lat": -27.60410274,
+            "lng": -48.61885299,
+            "name": "Avenida Acioni Souza Filho, 1084-1326",
+            "int": 2142,
+            "wait": 0
+        },
+        { "stopId": 28456574, "lat": -27.60255115, "lng": -48.61456632, "name": "Rua Um", "int": 2225, "wait": 0 },
+        {
+            "stopId": 28457217,
+            "lat": -27.60200223,
+            "lng": -48.61128082,
+            "name": "Avenida Acioni Souza Filho, 1996-2144",
+            "int": 2283,
+            "wait": 0
+        },
+        {
+            "stopId": 28457216,
+            "lat": -27.60144939,
+            "lng": -48.60754829,
+            "name": "Avenida Acioni Souza Filho, 2482-2528",
+            "int": 2348,
+            "wait": 0
+        },
+        {
+            "stopId": 28456687,
+            "lat": -27.60228979,
+            "lng": -48.60375634,
+            "name": "Rua Dom Pedro II",
+            "int": 2415,
+            "wait": 0
+        },
+        {
+            "stopId": 28455630,
+            "lat": -27.60107388,
+            "lng": -48.60145569,
+            "name": "Avenida Governador Ivo Silveira, 3519",
+            "int": 2470,
+            "wait": 0
+        },
+        {
+            "stopId": 28455625,
+            "lat": -27.60022649,
+            "lng": -48.59652847,
+            "name": "Avenida Governador Ivo Silveira, 2244-2428",
+            "int": 2571,
+            "wait": 0
+        },
+        {
+            "stopId": 28455624,
+            "lat": -27.5999674,
+            "lng": -48.59216988,
+            "name": "Avenida Governador Ivo Silveira, 2770-2838",
+            "int": 2645,
+            "wait": 0
+        },
+        {
+            "stopId": 28455626,
+            "lat": -27.59993174,
+            "lng": -48.58949706,
+            "name": "Avenida Governador Ivo Silveira, 2976-3116",
+            "int": 2690,
+            "wait": 0
+        },
+        {
+            "stopId": 28455629,
+            "lat": -27.59991036,
+            "lng": -48.5868229,
+            "name": "Avenida Governador Ivo Silveira, 16",
+            "int": 2735,
+            "wait": 0
+        },
+        {
+            "stopId": 28455628,
+            "lat": -27.60049866,
+            "lng": -48.58421847,
+            "name": "Avenida Governador Ivo Silveira, 3542-3708",
+            "int": 2781,
+            "wait": 0
+        },
+        {
+            "stopId": 28457233,
+            "lat": -27.60022317,
+            "lng": -48.58117981,
+            "name": "Avenida Governador Ivo Silveira, 3710-3936",
+            "int": 2836,
+            "wait": 0
+        },
+        {
+            "stopId": 28455621,
+            "lat": -27.59844374,
+            "lng": -48.57813388,
+            "name": "Avenida Governador Ivo Silveira, 4276-4326",
+            "int": 2898,
+            "wait": 0
+        },
+        { "stopId": 28456023, "lat": -27.59897739, "lng": -48.55373114, "name": "TICEN - C", "int": 3511, "wait": 0 }
+    ],
+    "vehicles": []
+}

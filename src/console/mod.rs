@@ -23,8 +23,10 @@ pub async fn collect_departures() -> laravel::Result<()> {
         if !stop.collects_at(now) {
             continue;
         }
-        if let Err(error) = mobilibus.departures(&stop, Trigger::Automatic).await {
-            tracing::error!(stop_id = stop.id, %error, "collecting departures failed");
+        for network in stop.networks() {
+            if let Err(error) = mobilibus.departures(&stop, network, Trigger::Automatic).await {
+                tracing::error!(stop_id = stop.id, ?network, %error, "collecting departures failed");
+            }
         }
         if let Err(error) = Passage::detect(&stop).await {
             tracing::error!(stop_id = stop.id, %error, "detecting passages failed");

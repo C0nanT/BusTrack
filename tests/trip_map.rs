@@ -201,7 +201,7 @@ async fn a_failed_trip_details_call_puts_the_map_in_error_and_keeps_the_list(app
             .equals("map.bus", Value::Null)
             .has_count("map.path", 0)
             .has_count("stops.0.arrivals", 3)
-            .equals("stops.0.sourceFailure", Value::Null);
+            .has_count("stops.0.sourceFailures", 0);
         app.travel(31.seconds());
     }
 

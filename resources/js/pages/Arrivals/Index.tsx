@@ -8,7 +8,10 @@ import { busColors, type DepartureStatus, type TripMap } from '../../types';
 
 const LiveMap = lazy(() => import('../../components/TripMap'));
 
+type Network = 'sim' | 'metropolitan';
+
 interface Arrival {
+    network: Network;
     tripFeedId: string;
     routeShortName: string;
     routeLongName: string;
@@ -29,7 +32,7 @@ interface StopArrivals {
     destination: string;
     arrivals: Arrival[];
     hiddenRoutes: HiddenLine[];
-    sourceFailure: { lastSuccessAt: string | null } | null;
+    sourceFailures: { network: Network; lastSuccessAt: string | null }[];
     updatedAt: string | null;
 }
 
@@ -161,11 +164,12 @@ function StopBoard({
                 </span>
             </div>
 
-            {stop.sourceFailure && (
-                <p role="alert" className={notice}>
-                    SIM sem dados{stop.sourceFailure.lastSuccessAt && ` desde ${stop.sourceFailure.lastSuccessAt}`}
+            {stop.sourceFailures.map((failure) => (
+                <p key={failure.network} role="alert" className={notice}>
+                    {failure.network === 'sim' ? 'SIM' : 'Metropolitanas'} sem dados
+                    {failure.lastSuccessAt && ` desde ${failure.lastSuccessAt.replace(':', 'h')}`}
                 </p>
-            )}
+            ))}
 
             {stop.arrivals.length === 0 ? (
                 <p className={empty}>Nenhum ônibus previsto.</p>
@@ -242,7 +246,12 @@ function ArrivalRow({
                     {arrival.routeShortName}
                 </span>
                 <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm text-zinc-600">{arrival.routeLongName}</span>
+                    <span className="block truncate text-sm text-zinc-600">
+                        {arrival.network === 'metropolitan' && (
+                            <span className="mr-1 rounded bg-zinc-100 px-1 text-xs text-zinc-500">metropolitana</span>
+                        )}
+                        {arrival.routeLongName}
+                    </span>
                     <span className="flex items-center gap-1 text-xs text-zinc-500">
                         <i
                             aria-hidden

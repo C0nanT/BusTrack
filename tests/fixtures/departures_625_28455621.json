@@ -1,0 +1,1043 @@
+{
+    "stopName": "Avenida Governador Ivo Silveira, 4276-4326",
+    "time": 1796759494438,
+    "tzOffset": -3,
+    "trips": [
+        {
+            "tripId": 4714394,
+            "headsign": "Aririu/Florianópolis via Ponte do Imaruim/São José/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945921,
+            "shortName": "0355",
+            "longName": "Aririu/Florianópolis via Centro de Palhoça/Ponte do Imaruim/São José/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 57,
+            "departures": [
+                { "tripFeedId": "13231S90P161000", "time": "16:58:18", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "13231S90P170000", "time": "17:48:18", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "13231S90P172000", "time": "18:08:18", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "13231S90P175000", "time": "18:38:18", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "13231S90P182000", "time": "19:08:18", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "13231S90P185000", "time": "19:38:18", "nextDay": false, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714442,
+            "headsign": "Barra do Aririu/Florianópolis via Pachecos/Centro de Palhoça/Ponte do Imaruim/São José/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945950,
+            "shortName": "0362",
+            "longName": "Barra do Aririu/Florianópolis via Pachecos/Centro de Palhoça/Ponte do Imaruim/São José/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 83,
+            "departures": [
+                {
+                    "tripFeedId": "2250124S90P160000",
+                    "time": "17:02:51",
+                    "nextDay": false,
+                    "wa": false,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "2250124S90P164000",
+                    "time": "17:42:51",
+                    "nextDay": false,
+                    "wa": false,
+                    "extra": false
+                },
+                { "tripFeedId": "2250124S90P084000", "time": "09:42:51", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2250124S90P093000", "time": "10:32:51", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714718,
+            "headsign": "Cidade Universitária/Florianópolis via Jardim Aquárius/Fazenda/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946081,
+            "shortName": "6531",
+            "longName": "Cidade Universitária Pedra Branca/Florianópolis",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 48,
+            "departures": [
+                { "tripFeedId": "834245S90P162000", "time": "17:06:41", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "834245S90P170000", "time": "17:46:41", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "834245S90P092000", "time": "10:06:41", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "834245S90P102000", "time": "11:06:41", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714744,
+            "headsign": "Terra Nova/Florianópolis via Caminho Novo/Centro de Palhoça/Ponte do Imaruim/São José/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946098,
+            "shortName": "0287",
+            "longName": "Terra Nova/Florianópolis via Caminho Novo/Centro de Palhoça/Ponte do Imaruim/São José/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 68,
+            "departures": [
+                {
+                    "tripFeedId": "2247867S90P161500",
+                    "time": "17:12:23",
+                    "nextDay": false,
+                    "wa": false,
+                    "extra": false
+                },
+                { "tripFeedId": "2247867S90P085000", "time": "09:47:23", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2247867S90P095500", "time": "10:52:23", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714708,
+            "headsign": "Aririu Formiga/Florianópolis via Guarda/Aririu/Centro de Palhoça/Ponte do Imaruim/São José/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946076,
+            "shortName": "0359",
+            "longName": "Aririu Formiga/Florianópolis via Guarda/Centro de Palhoça/Ponte do Imaruim/São José/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 95,
+            "departures": [
+                { "tripFeedId": "1196484S90P155500", "time": "17:15:31", "nextDay": false, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714626,
+            "headsign": "Nova Palhoça/Florianópolis via Ponte do Imaruim/São José/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946037,
+            "shortName": "0380",
+            "longName": "Nova Palhoça/Florianópolis via Ponte do Imaruim/São José/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 53,
+            "departures": [
+                { "tripFeedId": "7344S90P163000", "time": "17:17:52", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "7344S90P171500", "time": "18:02:52", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "7344S90P185500", "time": "19:42:52", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "7344S90P205000", "time": "21:37:52", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "7344S90P231000", "time": "23:57:52", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "7344S90P050000", "time": "05:47:52", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714455,
+            "headsign": "Barra do Aririu/Florianópolis via Rio Grande/Centro de Palhoça/Ponte do Imaruim/São José/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945960,
+            "shortName": "0369",
+            "longName": "Barra do Aririu/Florianópolis via Rio Grande/Centro de Palhoça/Ponte do Imaruim/São José/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 66,
+            "departures": [
+                {
+                    "tripFeedId": "2250112S90P163500",
+                    "time": "17:28:35",
+                    "nextDay": false,
+                    "wa": false,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "2250112S90P175500",
+                    "time": "18:48:35",
+                    "nextDay": false,
+                    "wa": false,
+                    "extra": false
+                },
+                { "tripFeedId": "2250112S90P103500", "time": "11:28:35", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714713,
+            "headsign": "São José/Florianópolis via Ponta de Baixo (Madeireira)",
+            "directionId": 0,
+            "routeId": 946079,
+            "shortName": "0372",
+            "longName": "São José/Florianópolis via Ponta de Baixo",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 58,
+            "departures": [
+                { "tripFeedId": "46295S34P170000", "time": "17:42:42", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "46295S34P180000", "time": "18:42:42", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "46295S34P192000", "time": "20:02:42", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "46295S34P201500", "time": "20:57:42", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "46295S34P060000", "time": "06:42:42", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "46295S34P070000", "time": "07:42:42", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714703,
+            "headsign": "Viaduto do Maciambu/Florianópolis via Guarda/Pinheira/Praia do Sonho/P.Imaruim/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946072,
+            "shortName": "11140",
+            "longName": "Viaduto do Maciambu/Florianópolis via Guarda/Pinheira/Praia do Sonho",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 126,
+            "departures": [
+                { "tripFeedId": "134099S90P145500", "time": "17:51:29", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "134099S90P154000", "time": "18:36:29", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "134099S90P164000", "time": "19:36:29", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "134099S90P175000", "time": "20:46:29", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "134099S90P185000", "time": "21:46:29", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "134099S90P200500", "time": "23:01:29", "nextDay": false, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714734,
+            "headsign": "Terra Nova/Florianópolis via Caminho Novo/Centro de Palhoça/Marginal BR 101/Hospital Regional/Beira-Mar/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946091,
+            "shortName": "0289",
+            "longName": "Terra Nova/Florianópolis via Caminho Novo/Marginal BR 101/Hospital Regional/Beira-Mar/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 64,
+            "departures": [
+                {
+                    "tripFeedId": "2247874S90P165500",
+                    "time": "17:53:40",
+                    "nextDay": false,
+                    "wa": false,
+                    "extra": false
+                },
+                { "tripFeedId": "2247874S90P190500", "time": "20:03:40", "nextDay": false, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714521,
+            "headsign": "Guarda do Cubatão/Florianópolis via Aririu/Ponte do Imaruim/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946000,
+            "shortName": "0352",
+            "longName": "Guarda do Cubatão/Florianópolis via Aririu/Centro de Palhoça/Ponte do Imaruim/São José/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 72,
+            "departures": [
+                { "tripFeedId": "828588S90P170000", "time": "18:00:24", "nextDay": false, "wa": false, "extra": false },
+                { "tripFeedId": "828588S90P052000", "time": "06:20:24", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "828588S90P071500", "time": "08:15:24", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "828588S90P073500", "time": "08:35:24", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "828588S90P080500", "time": "09:05:24", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "828588S90P085000", "time": "09:50:24", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714509,
+            "headsign": "IFSC/Florianópolis via Cidade Universitária/Jardim Aquárius/Fazenda Santo Antônio/São José/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945993,
+            "shortName": "6536",
+            "longName": "IFSC/Florianópolis via Cidade Universitária/Jardim Aquárius/Fazenda Santo Antônio/São José/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 56,
+            "departures": [
+                {
+                    "tripFeedId": "3687657S90P171500",
+                    "time": "18:07:15",
+                    "nextDay": false,
+                    "wa": false,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "3687657S90P173500",
+                    "time": "18:27:15",
+                    "nextDay": false,
+                    "wa": false,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "3687657S90P183500",
+                    "time": "19:27:15",
+                    "nextDay": false,
+                    "wa": false,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "3687657S90P191000",
+                    "time": "20:02:15",
+                    "nextDay": false,
+                    "wa": false,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "3687657S90P212000",
+                    "time": "22:12:15",
+                    "nextDay": false,
+                    "wa": false,
+                    "extra": false
+                },
+                { "tripFeedId": "3687657S90P222000", "time": "23:12:15", "nextDay": false, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714471,
+            "headsign": "Bela Vista/Florianópolis via Marginal BR 101/Via Expressa/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945969,
+            "shortName": "7165",
+            "longName": "Bela Vista/Florianópolis via Marginal BR 101/Via Expressa/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 51,
+            "departures": [
+                {
+                    "tripFeedId": "3769379S90P171500",
+                    "time": "18:20:01",
+                    "nextDay": false,
+                    "wa": false,
+                    "extra": false
+                },
+                { "tripFeedId": "3769379S90P060500", "time": "07:10:01", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714482,
+            "headsign": "São Sebastião/Florianópolis via Madri/Pagani/Avenida das Torres/Marginal BR101/Hospital Regional/Beira-Mar/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945972,
+            "shortName": "0249",
+            "longName": "São Sebastião/Florianópolis via Madri/Pagani/Avenida das Torres/Marginal BR 101/Hospital Regional/Beira-Mar/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 55,
+            "departures": [
+                {
+                    "tripFeedId": "2684989S90P184000",
+                    "time": "19:31:44",
+                    "nextDay": false,
+                    "wa": false,
+                    "extra": false
+                },
+                { "tripFeedId": "2684989S90P060000", "time": "06:51:44", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2684989S90P082500", "time": "09:16:44", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2684989S90P105000", "time": "11:41:44", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714412,
+            "headsign": "Escola Municipal de Palhoça/Florianópolis via Ponte do Imaruim/São José/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945934,
+            "shortName": "0386",
+            "longName": "Escola Municipal de Palhoça/Florianópolis via Ponte do Imaruim/São José/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 45,
+            "departures": [
+                {
+                    "tripFeedId": "2375628S90P215000",
+                    "time": "22:32:26",
+                    "nextDay": false,
+                    "wa": false,
+                    "extra": false
+                },
+                { "tripFeedId": "2375628S90P222000", "time": "23:02:26", "nextDay": false, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714446,
+            "headsign": "Barra do Aririu/Florianópolis via Rio Grande/Centro de Palhoça/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945953,
+            "shortName": "03615",
+            "longName": "Barra do Aririu/Florianópolis via Rio Grande/Centro de Palhoça/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 58,
+            "departures": [
+                { "tripFeedId": "2250109S90P043000", "time": "05:28:28", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2250109S90P052000", "time": "06:18:28", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2250109S90P055500", "time": "06:53:28", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714701,
+            "headsign": "Terra Nova/Florianópolis via Caminho Novo/Palhoça/Ponte do Imaruim/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946071,
+            "shortName": "0284",
+            "longName": "Terra Nova/Florianópolis via Caminho Novo/Centro de Palhoça/Ponte do Imaruim/São José/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 69,
+            "departures": [
+                { "tripFeedId": "1822697S90P044000", "time": "05:37:24", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714491,
+            "headsign": "São Sebastião/Florianópolis via Madri/Pagani/Avenida das Torres/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945980,
+            "shortName": "0248",
+            "longName": "São Sebastião/Florianópolis via Madri/Pagani/Avenida das Torres/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 53,
+            "departures": [
+                { "tripFeedId": "2250089S90P045000", "time": "05:46:46", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2250089S90P055000", "time": "06:46:46", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2250089S90P065000", "time": "07:46:46", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714478,
+            "headsign": "Jaqueira/Florianópolis via Jardins/Bela Vista/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945971,
+            "shortName": "71612",
+            "longName": "Jaqueira/Florianópolis via Jardins/Bela Vista/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 68,
+            "departures": [
+                { "tripFeedId": "3775081S90P044000", "time": "05:55:34", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714444,
+            "headsign": "São José/Florianópolis",
+            "directionId": 0,
+            "routeId": 945952,
+            "shortName": "0370",
+            "longName": "São José/Florianópolis via Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 38,
+            "departures": [
+                { "tripFeedId": "8558S34P052500", "time": "05:55:38", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "8558S34P062000", "time": "06:50:38", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "8558S34P080000", "time": "08:30:38", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714517,
+            "headsign": "Pachecos (Areias)/Florianópolis via marginal BR 101/Via Expressa/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945999,
+            "shortName": "0360",
+            "longName": "Pachecos (Areias)/Florianópolis via Marginal BR 101/Via Expressa/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 56,
+            "departures": [
+                { "tripFeedId": "14671S90P045500", "time": "05:56:59", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714629,
+            "headsign": "Ponte do Imaruim (Praça)/Florianópolis via Casqueiro/Elza Luchi/Reta do Patural/Aniceto Zacchi/São José/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946039,
+            "shortName": "2060",
+            "longName": "Ponte do Imaruim/Florianópolis",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 51,
+            "departures": [
+                { "tripFeedId": "93488S90P052000", "time": "06:04:09", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "93488S90P054500", "time": "06:29:09", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "93488S90P062500", "time": "07:09:09", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "93488S90P071000", "time": "07:54:09", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714523,
+            "headsign": "Pedra Branca/Florianópolis via Passa Vinte/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946002,
+            "shortName": "6530",
+            "longName": "Pedra Branca/Florianópolis",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 38,
+            "departures": [
+                { "tripFeedId": "2111406S90P052000", "time": "06:11:37", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714697,
+            "headsign": "Jardim Aquárius/Florianópolis via Marginal BR 101/Via Expressa/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946067,
+            "shortName": "7150",
+            "longName": "Jardim Aquárius/Florianópolis",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 30,
+            "departures": [
+                { "tripFeedId": "2111411S90P053000", "time": "06:13:32", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714547,
+            "headsign": "Caminho Novo (Rótula da Penitenciária)/Florianópolis via Caminho Novo/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946009,
+            "shortName": "0285",
+            "longName": "Terra Nova/Florianópolis via Terra Bela/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 42,
+            "departures": [
+                { "tripFeedId": "2764173S90P052500", "time": "06:13:55", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714406,
+            "headsign": "Igreja Evangélica (São Seb)/Florianópolis via Passa Vinte/Avenida das Torres/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945929,
+            "shortName": "0247",
+            "longName": "São Sebastião/Florianópolis via Passa Vinte/Avenida das Torres/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 52,
+            "departures": [
+                { "tripFeedId": "2250068S90P052000", "time": "06:15:32", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2250068S90P061000", "time": "07:05:32", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2250068S90P070000", "time": "07:55:32", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714546,
+            "headsign": "Terra Nova/Florianópolis via Terra Bela/Marginal BR 101/Via Exp/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946009,
+            "shortName": "0285",
+            "longName": "Terra Nova/Florianópolis via Terra Bela/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 46,
+            "departures": [
+                { "tripFeedId": "2764171S90P051500", "time": "06:16:52", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714693,
+            "headsign": "Enseada do Brito/Florianópolis via Marivone/Palhoça/Ponte do Imaruim/São José/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946064,
+            "shortName": "11120",
+            "longName": "Enseada do Brito/Florianópolis via Marivone/Praia de Fora/Centro de Palhoça/Ponte do Imaruim/São José/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 92,
+            "departures": [
+                { "tripFeedId": "134105S90P044500", "time": "06:18:54", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "134105S90P052000", "time": "06:53:54", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "134105S90P054500", "time": "07:18:54", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714579,
+            "headsign": "Hospital Regional/Florianópolis via Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946024,
+            "shortName": "2020",
+            "longName": "Hospital Regional/Florianópolis via Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 24,
+            "departures": [
+                { "tripFeedId": "8551S34P060000", "time": "06:21:44", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "8551S34P070000", "time": "07:21:44", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "8551S34P080500", "time": "08:26:44", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714749,
+            "headsign": "Terra Nova/Florianópolis via Caminho Novo/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946100,
+            "shortName": "0288",
+            "longName": "Terra Nova/Florianópolis via Caminho Novo/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 56,
+            "departures": [
+                { "tripFeedId": "2247869S90P052500", "time": "06:24:51", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2247869S90P055500", "time": "06:54:51", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2247869S90P061500", "time": "07:14:51", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2247869S90P064500", "time": "07:44:51", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714631,
+            "headsign": "Guarda do Tabuleiro/Florianópolis via Formiga/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946040,
+            "shortName": "0354",
+            "longName": "Guarda do Tabuleiro/Florianópolis via Formiga/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 62,
+            "departures": [
+                { "tripFeedId": "3496650S90P051000", "time": "06:25:02", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714513,
+            "headsign": "Guarda do Cubatão/Florianópolis via Aririu Formiga/Guarda/Aririu/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945996,
+            "shortName": "0350",
+            "longName": "Guarda do Cubatão/Florianópolis via Formiga/Guarda/Aririu/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 88,
+            "departures": [
+                { "tripFeedId": "834246S90P044500", "time": "06:25:09", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714481,
+            "headsign": "Igreja Evangélica (São Seb)/Florianópolis via Madri/Pagani/Av. Torres/Marginal BR 101/Hosp Reg/Beira-Mar/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945972,
+            "shortName": "0249",
+            "longName": "São Sebastião/Florianópolis via Madri/Pagani/Avenida das Torres/Marginal BR 101/Hospital Regional/Beira-Mar/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 55,
+            "departures": [
+                { "tripFeedId": "2250098S90P053500", "time": "06:26:46", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2250098S90P062000", "time": "07:11:46", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714496,
+            "headsign": "Entrada do Vila Nova/Florianópolis via Miriam/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945984,
+            "shortName": "03613",
+            "longName": "Entrada do Vila Nova/Florianópolis via Miriam/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 42,
+            "departures": [
+                { "tripFeedId": "2250097S90P053000", "time": "06:27:12", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714527,
+            "headsign": "Bela Vista/Florianópolis via Portal/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946004,
+            "shortName": "7164",
+            "longName": "Bela Vista/Florianópolis via Portal/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 51,
+            "departures": [
+                { "tripFeedId": "2257507S90P052000", "time": "06:28:52", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714486,
+            "headsign": "Pachecos (Areias)/Florianópolis via Portal/Vila Nova/Míriam/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945976,
+            "shortName": "03612",
+            "longName": "Pachecos (Areias)/Florianópolis via Portal/Vila Nova/Míriam/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 55,
+            "departures": [
+                { "tripFeedId": "2250092S90P052500", "time": "06:29:20", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714458,
+            "headsign": "Barra do Aririu/Florianópolis via Rio Grande/Centro de Palhoça/Marginal BR 101/Hospital Regional/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945963,
+            "shortName": "03611",
+            "longName": "Barra do Aririu/Florianópolis via Rio Grande/Centro de Palhoça/Marginal BR 101/Hospital Regional/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 62,
+            "departures": [
+                { "tripFeedId": "2250104S90P054000", "time": "06:34:52", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2250104S90P061500", "time": "07:09:52", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2250104S90P063000", "time": "07:24:52", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2250104S90P070000", "time": "07:54:52", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714512,
+            "headsign": "Guarda do Cubatão/Florianópolis via Aririu/Marginal BR 101/Hospital Regional/Beira-Mar São José/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945996,
+            "shortName": "0350",
+            "longName": "Guarda do Cubatão/Florianópolis via Formiga/Guarda/Aririu/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 59,
+            "departures": [
+                { "tripFeedId": "689953S90P054000", "time": "06:41:28", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "689953S90P061000", "time": "07:11:28", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "689953S90P064500", "time": "07:46:28", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714498,
+            "headsign": "Pachecos (Areias)/Florianópolis via Marginal BR 101/Hospital Regional/Beira-mar/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945986,
+            "shortName": "03610",
+            "longName": "Pachecos (Areias)/Florianópolis via Marginal BR 101/Hospital Regional/Beira-mar/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 61,
+            "departures": [
+                { "tripFeedId": "2250094S90P054500", "time": "06:43:24", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2250094S90P064500", "time": "07:43:24", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714505,
+            "headsign": "Entrada J.Eldorado/Florianópolis via J.Eldorado/IFSC/Cid Univ/J.Aquárius/Faz Sto Antônio/São José/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945991,
+            "shortName": "6535",
+            "longName": "Entrada do Jardim Eldorado/Florianópolis via Jardim Eldorado/IFSC/Cidade Universitária/Jardim Aquárius/Marginal BR 101/Fazenda Santo Antônio/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 90,
+            "departures": [
+                { "tripFeedId": "3687656S90P053500", "time": "06:43:53", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714621,
+            "headsign": "Aririu/Florianópolis via Centro de Palhoça/Ponte do Imaruim/São José/Ivo Silveira (EXECUTIVO)",
+            "directionId": 0,
+            "routeId": 946035,
+            "shortName": "0384",
+            "longName": "Aririu/Florianópolis (Executivo)",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 57,
+            "departures": [
+                { "tripFeedId": "7345S90P060000", "time": "06:48:18", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "7345S90P071500", "time": "08:03:18", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714413,
+            "headsign": "Guarda do Tabuleiro/Florianópolis via Formiga/Marginal BR 101/Hospital Regional/Beira Mar São José/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945935,
+            "shortName": "6754",
+            "longName": "Guarda do Tabuleiro/Florianópolis via Formiga/Marginal BR 101/Hospital Regional/Beira Mar São José/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 67,
+            "departures": [
+                { "tripFeedId": "3712662S90P053500", "time": "06:48:22", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "3712662S90P054500", "time": "06:58:22", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "3712662S90P063500", "time": "07:48:22", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714741,
+            "headsign": "Madri/Florianópolis via Pagani/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946096,
+            "shortName": "0244",
+            "longName": "Madri/Florianópolis via Pagani",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 41,
+            "departures": [
+                { "tripFeedId": "2638903S90P060000", "time": "06:50:57", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714754,
+            "headsign": "Jaqueira/Florianópolis via Jardins/Bela Vista/Marginal BR 101/Beira Mar São José/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946105,
+            "shortName": "71616",
+            "longName": "Jaqueira/Florianópolis via Jardins/Bela Vista/Marginal BR 101/Hospital Regional/Beira Mar São José/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 72,
+            "departures": [
+                { "tripFeedId": "3772381S90P054500", "time": "06:56:56", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714678,
+            "headsign": "São José/Florianópolis via Senai/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946061,
+            "shortName": "0371",
+            "longName": "São José/Florianópolis via Senai/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 39,
+            "departures": [
+                { "tripFeedId": "43579S34P063000", "time": "07:01:34", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714735,
+            "headsign": "Terra Nova/Florianópolis via Caminho Novo/Marginal BR 101/Hospital Regional/Beira-Mar/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946091,
+            "shortName": "0289",
+            "longName": "Terra Nova/Florianópolis via Caminho Novo/Marginal BR 101/Hospital Regional/Beira-Mar/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 61,
+            "departures": [
+                { "tripFeedId": "2346545S90P061000", "time": "07:06:09", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2346545S90P062500", "time": "07:21:09", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2346545S90P072500", "time": "08:21:09", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2346545S90P075500", "time": "08:51:09", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2346545S90P105000", "time": "11:46:09", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714447,
+            "headsign": "Barra do Aririu/Florianópolis via Pachecos/Míriam/Marginal BR 101/Hospital Regional/Beira Mar São José/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945954,
+            "shortName": "03616",
+            "longName": "Barra do Aririu/Florianópolis via Pachecos/Míriam/Marginal BR 101/Hospital Regional/Beira Mar São José/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 67,
+            "departures": [
+                { "tripFeedId": "2255147S90P061000", "time": "07:14:41", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714560,
+            "headsign": "Terra Nova/Florianópolis via Caminho Novo/Marginal BR 101/Via Expressa/Ivo Silveira (Executivo)",
+            "directionId": 0,
+            "routeId": 946017,
+            "shortName": "0286",
+            "longName": "Terra Nova/Florianópolis via Caminho Novo/Marginal BR 101/Via Expressa/Ivo Silveira (Executivo)",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 56,
+            "departures": [
+                { "tripFeedId": "42420S90P062000", "time": "07:19:48", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714470,
+            "headsign": "Bela Vista/Florianópolis via Portal/Marginal BR 101/Hospital Regional/Beira-Mar São José/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945968,
+            "shortName": "7166",
+            "longName": "Bela Vista/Florianópolis via Portal/Marginal BR 101/Hospital Regional/Beira-Mar/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 59,
+            "departures": [
+                { "tripFeedId": "3769383S90P061500", "time": "07:20:03", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714719,
+            "headsign": "Pachecos (Areias)/Florianópolis via Portal/Vila Nova/Nova Palhoça/Miriam/Marginal BR 101/Hospital Regional/Ivo Silveir",
+            "directionId": 0,
+            "routeId": 946082,
+            "shortName": "0367",
+            "longName": "Pachecos (Areias)/Florianópolis via Portal/Vila Nova/Nova Palhoça/Miriam/Marginal BR 101/Hospital Regional/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 66,
+            "departures": [
+                { "tripFeedId": "14632S90P062000", "time": "07:24:43", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714739,
+            "headsign": "Bela Vista/Florianópolis via Marginal BR 101/Hospital Regional/Beira-Mar São José/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946094,
+            "shortName": "71613",
+            "longName": "Bela Vista/Florianópolis via Marginal BR 101/Hospital Regional/Beira-Mar São José/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 55,
+            "departures": [
+                { "tripFeedId": "3772363S90P064500", "time": "07:46:27", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714668,
+            "headsign": "Enseada/Florianópolis via marginal BR 101/Via Expressa/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946056,
+            "shortName": "11150",
+            "longName": "Enseada do Brito/Florianópolis via marginal BR 101/Via Expressa/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 73,
+            "departures": [
+                { "tripFeedId": "1879193S90P061500", "time": "07:47:23", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714603,
+            "headsign": "Entrada J.Eldorado/Florianópolis via Jardim Eldorado/Cid Univ/J.Aquárius/Fazenda Santo Antônio/São José/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946032,
+            "shortName": "6534",
+            "longName": "Entrada do Jardim Eldorado/Florianópolis via Jardim Eldorado/Cidade Universitária/Jardim Aquárius/Marginal BR 101/Fazenda Santo Antônio/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 77,
+            "departures": [
+                { "tripFeedId": "3687647S90P065000", "time": "07:54:11", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "3687647S90P072000", "time": "08:24:11", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "3687647S90P080500", "time": "09:09:11", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714459,
+            "headsign": "Star Fit (Entrada Vila Nova)/Fpolis via Portal/Vila Nova/Nova Palhoça/Míriam/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945964,
+            "shortName": "0368",
+            "longName": "Star Fit (Entrada do Vila Nova)/Florianópolis via Portal/Vila Nova/Nova Palhoça/Míriam/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 71,
+            "departures": [
+                { "tripFeedId": "2255131S90P065500", "time": "08:05:49", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714585,
+            "headsign": "Irineu Comelli/Florianópolis",
+            "directionId": 0,
+            "routeId": 946029,
+            "shortName": "6760",
+            "longName": "Irineu Comelli/Florianópolis via Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 24,
+            "departures": [
+                { "tripFeedId": "8538S34P075000", "time": "08:12:15", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714457,
+            "headsign": "Bela Vista/Florianópolis via Portal/Ponte do Imaruim/São José/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945962,
+            "shortName": "7163",
+            "longName": "Bela Vista/Florianópolis via Portal/Ponte do Imaruim/São José/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 72,
+            "departures": [
+                { "tripFeedId": "3769376S90P071500", "time": "08:19:24", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714712,
+            "headsign": "Ponta de Baixo/Florianópolis via Panificadora",
+            "directionId": 0,
+            "routeId": 946078,
+            "shortName": "2030",
+            "longName": "Ponta de Baixo/Florianópolis via Panificadora/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 40,
+            "departures": [
+                { "tripFeedId": "13601S34P080000", "time": "08:31:15", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714623,
+            "headsign": "Nova Palhoça/Florianópolis via Ponte do Imaruim/São José/Ivo Silveira (EXECUTIVO)",
+            "directionId": 0,
+            "routeId": 946035,
+            "shortName": "0384",
+            "longName": "Aririu/Florianópolis (Executivo)",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 53,
+            "departures": [
+                { "tripFeedId": "141907S90P080500", "time": "08:52:52", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714723,
+            "headsign": "Bela Vista/Florianópolis via Ponte do Imaruim/São José/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946085,
+            "shortName": "7161",
+            "longName": "Bela Vista/Florianópolis via centro de Palhoça/Ponte do Imaruim/São José/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 68,
+            "departures": [
+                { "tripFeedId": "1242743S90P081000", "time": "09:10:58", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "1242743S90P094500", "time": "10:45:58", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714397,
+            "headsign": "Aririu Formiga/Florianópolis via Guarda/Aririu/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945923,
+            "shortName": "6751",
+            "longName": "Aririu Formiga/Florianópolis via Guarda/Aririu/Marginal BR 101/Via Expressa/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 73,
+            "departures": [
+                { "tripFeedId": "2278087S90P083000", "time": "09:51:42", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2278087S90P093000", "time": "10:51:42", "nextDay": true, "wa": false, "extra": false },
+                { "tripFeedId": "2278087S90P103000", "time": "11:51:42", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714399,
+            "headsign": "Guarda do Tabuleiro/Florianópolis via Aririu da Formiga/BR 101/Centro de Palhoça/Ponte do Imaruim/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 945924,
+            "shortName": "6752",
+            "longName": "Guarda do Tabuleiro/Florianópolis via Formiga/BR 101/Centro de Palhoça/Ponte do Imaruim/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 80,
+            "departures": [
+                { "tripFeedId": "4272727S90P090000", "time": "10:12:14", "nextDay": true, "wa": false, "extra": false }
+            ]
+        },
+        {
+            "tripId": 4714715,
+            "headsign": "São Sebastião/Florianópolis via Passa Vinte/Avenida das Torres/Marginal BR 101/Hospital Regional/Beira-Mar/Ivo Silveira",
+            "directionId": 0,
+            "routeId": 946080,
+            "shortName": "0242",
+            "longName": "São Sebastião/Florianópolis via Passa Vinte/Avenida das Torres/Marginal BR 101/Hospital Regional/Beira-Mar São José/Ivo Silveira",
+            "color": "#c6ebd1",
+            "ac": false,
+            "stopSequence": 61,
+            "departures": [
+                { "tripFeedId": "1788284S90P101500", "time": "11:08:23", "nextDay": true, "wa": false, "extra": false }
+            ]
+        }
+    ],
+    "alerts": []
+}
