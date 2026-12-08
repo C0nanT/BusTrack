@@ -59,6 +59,9 @@ struct Arrival {
 pub struct MapQuery {
     /// The `trip_feed_id` of the list item the map shows.
     trip: Option<String>,
+    /// The network of that trip, since feed ids of different networks may coincide.
+    #[serde(default)]
+    network: Network,
 }
 
 /// Sent by the page's refresh button. A header, so it does not stick to the URL the polling reloads.
@@ -121,7 +124,10 @@ pub async fn index(
         });
     }
 
-    let chosen = trip_map::choose(listed_all.clone(), query.trip.as_deref());
+    let chosen = trip_map::choose(
+        listed_all.clone(),
+        query.trip.as_deref().map(|trip| (query.network, trip)),
+    );
 
     Ok(inertia::render(
         "Arrivals/Index",

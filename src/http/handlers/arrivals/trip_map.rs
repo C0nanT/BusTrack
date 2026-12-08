@@ -1,6 +1,7 @@
 use laravel::time::{Dates, Timestamp};
 use serde::Serialize;
 
+use crate::models::Network;
 use crate::services::mobilibus::{Departure, DepartureStatus, Mobilibus, TripDetails};
 
 /// A list item the map may show, with the stop it belongs to.
@@ -14,6 +15,7 @@ pub struct ListedDeparture {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TripMap {
+    network: Network,
     trip_feed_id: String,
     color: String,
     /// Tells a missing bus from a trip no bus has started.
@@ -38,6 +40,7 @@ struct Coordinates {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Bus {
+    network: Network,
     trip_feed_id: String,
     route_short_name: String,
     vehicle_id: String,
@@ -51,9 +54,13 @@ struct Bus {
 }
 
 /// The requested item, else the first live one, else the first.
-pub fn choose(listed: Vec<ListedDeparture>, requested: Option<&str>) -> Option<ListedDeparture> {
+pub fn choose(listed: Vec<ListedDeparture>, requested: Option<(Network, &str)>) -> Option<ListedDeparture> {
     let position = requested
-        .and_then(|trip| listed.iter().position(|item| item.departure.trip_feed_id == trip))
+        .and_then(|(network, trip)| {
+            listed
+                .iter()
+                .position(|item| item.departure.network == network && item.departure.trip_feed_id == trip)
+        })
         .or_else(|| {
             listed
                 .iter()
@@ -70,7 +77,13 @@ pub async fn load(
     listed: &[ListedDeparture],
     now: Timestamp,
 ) -> laravel::Result<TripMap> {
-    let buses = live_buses(mobilibus, listed, &item.departure.trip_feed_id, now).await?;
+    let buses = live_buses(
+        mobilibus,
+        listed,
+        (item.departure.network, &item.departure.trip_feed_id),
+        now,
+    )
+    .await?;
     let ListedDeparture {
         source_stop_id,
         departure,
@@ -80,6 +93,7 @@ pub async fn load(
 
     let Some(details) = details else {
         return Ok(TripMap {
+            network: departure.network,
             trip_feed_id: departure.trip_feed_id,
             color: departure.color,
             status,
@@ -92,6 +106,7 @@ pub async fn load(
     };
 
     Ok(TripMap {
+        network: departure.network,
         stop: stop_position(&details, source_stop_id),
         bus: bus_of(&details, &departure, now),
         buses,
@@ -122,7 +137,7 @@ const MAP_BUSES: usize = 3;
 async fn live_buses(
     mobilibus: &Mobilibus,
     listed: &[ListedDeparture],
-    selected: &str,
+    selected: (Network, &str),
     now: Timestamp,
 ) -> laravel::Result<Vec<Bus>> {
     let mut live: Vec<&ListedDeparture> = listed
@@ -134,9 +149,11 @@ async fn live_buses(
 
     for item in live {
         let departure = &item.departure;
-        let is_selected = departure.trip_feed_id == selected;
+        let is_selected = (departure.network, departure.trip_feed_id.as_str()) == selected;
         if (buses.len() >= MAP_BUSES && !is_selected)
-            || buses.iter().any(|bus| bus.trip_feed_id == departure.trip_feed_id)
+            || buses
+                .iter()
+                .any(|bus| bus.network == departure.network && bus.trip_feed_id == departure.trip_feed_id)
         {
             continue;
         }
@@ -167,6 +184,7 @@ fn bus_of(details: &TripDetails, departure: &Departure, now: Timestamp) -> Optio
         .find(|vehicle| vehicle.vehicle_id == vehicle_id)?;
 
     Some(Bus {
+        network: departure.network,
         trip_feed_id: departure.trip_feed_id.clone(),
         route_short_name: departure.route_short_name.clone(),
         vehicle_id: vehicle.vehicle_id.clone(),

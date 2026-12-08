@@ -2,7 +2,7 @@ import L from 'leaflet';
 import { useEffect } from 'react';
 import { CircleMarker, MapContainer, Marker, Pane, Polyline, Tooltip, useMap } from 'react-leaflet';
 
-import { busColors, type TripMap as TripMapData } from '../types';
+import { busColors, tripKey, type Bus, type TripMap as TripMapData } from '../types';
 import VectorBasemap from './VectorBasemap';
 
 const DEFAULT_COLOR = '#2563eb';
@@ -34,7 +34,7 @@ function FitTrip({ map }: { map: TripMapData }) {
             leaflet.fitBounds(points, { padding: [24, 24] });
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [map.tripFeedId]);
+    }, [map.network, map.tripFeedId]);
 
     return null;
 }
@@ -42,6 +42,7 @@ function FitTrip({ map }: { map: TripMapData }) {
 export default function TripMap({ map }: { map: TripMapData }) {
     const color = map.color || DEFAULT_COLOR;
     const colors = busColors(map.buses);
+    const isSelected = (bus: Bus) => bus.network === map.network && bus.tripFeedId === map.tripFeedId;
 
     return (
         <MapContainer
@@ -62,15 +63,15 @@ export default function TripMap({ map }: { map: TripMapData }) {
             )}
             {/* Longest first, so a nearer bus on the same route draws over the shared stretch. */}
             {[...map.buses]
-                .filter((bus) => bus.tripFeedId !== map.tripFeedId)
+                .filter((bus) => !isSelected(bus))
                 .sort((a, b) => b.path.length - a.path.length)
                 .map(
                     (bus) =>
                         bus.path.length > 1 && (
                             <Polyline
-                                key={bus.tripFeedId}
+                                key={tripKey(bus.network, bus.tripFeedId)}
                                 positions={bus.path}
-                                pathOptions={{ color: colors[bus.tripFeedId], weight: 4 }}
+                                pathOptions={{ color: colors[tripKey(bus.network, bus.tripFeedId)], weight: 4 }}
                             />
                         ),
                 )}
@@ -79,12 +80,12 @@ export default function TripMap({ map }: { map: TripMapData }) {
             <Pane name="selected-path" style={{ zIndex: 450 }}>
                 {map.buses.map(
                     (bus) =>
-                        bus.tripFeedId === map.tripFeedId &&
+                        isSelected(bus) &&
                         bus.path.length > 1 && (
                             <Polyline
-                                key={bus.tripFeedId}
+                                key={tripKey(bus.network, bus.tripFeedId)}
                                 positions={bus.path}
-                                pathOptions={{ color: colors[bus.tripFeedId], weight: 7 }}
+                                pathOptions={{ color: colors[tripKey(bus.network, bus.tripFeedId)], weight: 7 }}
                             />
                         ),
                 )}
@@ -99,17 +100,17 @@ export default function TripMap({ map }: { map: TripMapData }) {
                 )}
             </Pane>
             {map.buses.map((bus) => {
-                const selected = bus.tripFeedId === map.tripFeedId;
+                const selected = isSelected(bus);
 
                 return (
                     <Marker
-                        key={bus.tripFeedId}
+                        key={tripKey(bus.network, bus.tripFeedId)}
                         position={[bus.lat, bus.lng]}
-                        icon={busIcon(colors[bus.tripFeedId], bus.heading, selected ? 34 : 26)}
+                        icon={busIcon(colors[tripKey(bus.network, bus.tripFeedId)], bus.heading, selected ? 34 : 26)}
                         zIndexOffset={selected ? 1000 : 0}
                     >
                         <Tooltip direction="top" offset={[0, -12]} permanent>
-                            <span style={{ color: colors[bus.tripFeedId] }} className="font-bold">
+                            <span style={{ color: colors[tripKey(bus.network, bus.tripFeedId)] }} className="font-bold">
                                 {bus.routeShortName}
                             </span>{' '}
                             · há {bus.ageSeconds} s

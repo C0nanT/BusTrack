@@ -2,7 +2,7 @@ use laravel::prelude::*;
 
 use super::{Line, NEARBY_METRES, lines_of};
 use crate::models::Network;
-use crate::services::mobilibus::{Mobilibus, NearbyStop};
+use crate::services::mobilibus::{self, Mobilibus, NearbyStop};
 
 #[laravel::query]
 pub struct Near {
@@ -12,8 +12,16 @@ pub struct Near {
 
 /// The metropolitan stops standing near a position, nearest first, to pair with a SIM stop.
 pub async fn index(Query(near): Query<Near>, mobilibus: Inject<Mobilibus>) -> laravel::Result<Json<Vec<NearbyStop>>> {
+    let position = (near.lat, near.lng);
+    if !mobilibus::tiles_around(position, NEARBY_METRES)
+        .into_iter()
+        .all(mobilibus::in_city)
+    {
+        return Err(laravel::abort(404));
+    }
+
     let stops = mobilibus
-        .stops_near(Network::Metropolitan, (near.lat, near.lng), NEARBY_METRES)
+        .stops_near(Network::Metropolitan, position, NEARBY_METRES)
         .await?
         .ok_or_else(|| laravel::abort(503))?;
 

@@ -1,5 +1,4 @@
-use std::collections::BTreeSet;
-
+use laravel::db::{self, col};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::time::civil::{Date, Time};
@@ -111,14 +110,15 @@ pub async fn create() -> laravel::Result<Page> {
     let stops = Stop::query().order_by(Stop::id.asc()).get().await?;
     let today = laravel::now().in_tz(TIMEZONE)?.date();
 
-    let recent = Prediction::query()
-        .filter(Prediction::operating_on.ge(today - ROUTE_SUGGESTION_DAYS.days()))
-        .get()
+    let mut routes = db::table("predictions")
+        .select(["stop_id", "network", "route_short_name"])
+        .filter(col("operating_on").ge(today - ROUTE_SUGGESTION_DAYS.days()))
+        .distinct()
+        .get::<(i64, Network, String)>()
         .await?;
-    let routes: Vec<RouteOption> = recent
-        .into_iter()
-        .map(|prediction| (prediction.stop_id, prediction.network, prediction.route_short_name))
-        .collect::<BTreeSet<_>>()
+    // Sorted here because the network is stored as text, which would put the metropolitan one first.
+    routes.sort();
+    let routes: Vec<RouteOption> = routes
         .into_iter()
         .map(|(stop_id, network, route_short_name)| RouteOption {
             stop_id,

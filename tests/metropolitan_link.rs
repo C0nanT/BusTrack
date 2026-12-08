@@ -67,6 +67,28 @@ async fn stops_beyond_the_radius_are_not_suggested(app: Application) {
 }
 
 #[laravel::test]
+async fn positions_outside_the_city_are_not_looked_up(app: Application) {
+    let http = mobilibus();
+
+    app.get("/stops/metropolitan/suggestions?lat=-23.55&lng=-46.63")
+        .await
+        .assert_not_found();
+    http.assert_nothing_sent();
+}
+
+#[laravel::test]
+async fn a_metropolitan_stop_preview_is_reused_for_thirty_seconds(app: Application) {
+    let http = mobilibus();
+    app.travel_to(laravel::now());
+
+    for _ in 0..2 {
+        app.get("/stops/metropolitan/28455621/lines").await.assert_ok();
+    }
+
+    http.assert_sent_count(1);
+}
+
+#[laravel::test]
 async fn a_metropolitan_stop_previews_its_lines(app: Application) {
     let _http = mobilibus();
 
@@ -154,6 +176,11 @@ async fn an_old_stop_without_position_can_still_be_edited_and_linked(app: Applic
         .assert_inertia()
         .component("Stops/Edit")
         .equals("stop.lat", -27.598409);
+    assert_eq!(
+        Stop::find(stop.id).await?.unwrap().lat,
+        None,
+        "viewing the form must not write"
+    );
 
     app.put(format!("/stops/{}", stop.id))
         .json(json!({

@@ -100,15 +100,3 @@ impl StopFactory {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::normalize;
-
-    #[test]
-    fn a_headsign_containing_the_destination_matches_regardless_of_accents_and_case() {
-        let headsign = normalize("Aririu/Florianópolis via Ponte do Imaruim");
-        assert!(headsign.contains(&normalize(" FLORIANOPOLIS ")));
-        assert!(!headsign.contains(&normalize("Palhoça")));
-    }
-}

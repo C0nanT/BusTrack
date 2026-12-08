@@ -412,7 +412,7 @@ async fn a_metropolitan_trip_asks_the_details_of_project_625_and_shows_its_route
         .with("mobilibus.com/api/trip-details*", trip_details_625_4714394());
     app.travel_to(sao_paulo("2026-12-08T16:51:00"));
 
-    app.get(format!("/?trip={METROPOLITAN_TRIP}"))
+    app.get(format!("/?trip={METROPOLITAN_TRIP}&network=metropolitan"))
         .await
         .assert_inertia()
         .equals("map.tripFeedId", METROPOLITAN_TRIP)
@@ -449,4 +449,37 @@ async fn a_live_metropolitan_trip_whose_details_list_no_vehicle_has_no_bus_and_n
         .equals("map.bus", Value::Null)
         .has_count("map.buses", 0)
         .has_count("map.path", 437);
+}
+
+#[laravel::test]
+async fn a_feed_id_shared_by_both_networks_picks_the_trip_of_the_requested_network(app: Application) {
+    app.seed(seeders::initial_stop).await;
+    app.seed(seeders::metropolitan_link).await;
+    let _http = client::fake()
+        .with(
+            "mobilibus.com/api/departures*project_id=332*",
+            board(vec![scheduled(METROPOLITAN_TRIP, "16:55:00")]),
+        )
+        .with(
+            "mobilibus.com/api/departures*project_id=625*",
+            departures_625_28455621(),
+        )
+        .with("mobilibus.com/api/trip-details*project_id=332*", trip_details_3172899())
+        .with(
+            "mobilibus.com/api/trip-details*project_id=625*",
+            trip_details_625_4714394(),
+        );
+    app.travel_to(sao_paulo("2026-12-08T16:51:00"));
+
+    app.get(format!("/?trip={METROPOLITAN_TRIP}&network=metropolitan"))
+        .await
+        .assert_inertia()
+        .equals("map.network", "metropolitan")
+        .equals("map.color", "#c6ebd1");
+
+    app.get(format!("/?trip={METROPOLITAN_TRIP}"))
+        .await
+        .assert_inertia()
+        .equals("map.network", "sim")
+        .equals("map.color", "#27ae60");
 }

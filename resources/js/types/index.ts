@@ -9,6 +9,7 @@ export interface Paginated<T> {
 export type DepartureStatus = 'live' | 'assigned' | 'scheduled';
 
 export interface TripMap {
+    network: Network;
     tripFeedId: string;
     color: string;
     status: DepartureStatus;
@@ -21,6 +22,7 @@ export interface TripMap {
 }
 
 export interface Bus {
+    network: Network;
     tripFeedId: string;
     routeShortName: string;
     vehicleId: string;
@@ -37,8 +39,13 @@ export interface Bus {
 const BUS_PALETTE = ['#16a34a', '#2563eb', '#dc2626', '#9333ea'];
 
 export function busColors(buses: Bus[]): Record<string, string> {
-    return Object.fromEntries(buses.map((bus, index) => [bus.tripFeedId, BUS_PALETTE[index % BUS_PALETTE.length]]));
+    return Object.fromEntries(
+        buses.map((bus, index) => [tripKey(bus.network, bus.tripFeedId), BUS_PALETTE[index % BUS_PALETTE.length]]),
+    );
 }
+
+/** A feed id may repeat across networks, so the network is part of a trip's identity. */
+export const tripKey = (network: Network, tripFeedId: string) => `${network}:${tripFeedId}`;
 
 export type Network = 'sim' | 'metropolitan';
 

@@ -1,10 +1,12 @@
 import { router, usePoll } from '@inertiajs/react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 
+import NetworkBadge from '../../components/NetworkBadge';
 import Page from '../../components/Page';
 import RowMenu from '../../components/RowMenu';
+import { routeLabel } from '../../components/delays/routes';
 import { empty, list, meta, notice, row } from '../../components/styles';
-import { busColors, type DepartureStatus, type Network, type TripMap } from '../../types';
+import { busColors, tripKey, type DepartureStatus, type Network, type TripMap } from '../../types';
 
 const LiveMap = lazy(() => import('../../components/TripMap'));
 
@@ -49,24 +51,25 @@ const statuses: Record<DepartureStatus, { label: string; notice: string; dot: st
 const clock = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
 
 export default function Index({ stops, map }: Props) {
-    const selected = map?.tripFeedId;
+    const selected = map ? tripKey(map.network, map.tripFeedId) : undefined;
+    const tripParams = map ? { trip: map.tripFeedId, network: map.network } : {};
     const colors = busColors(map?.buses ?? []);
     const [refreshing, setRefreshing] = useState(false);
 
-    usePoll(30_000, { only: ['stops', 'map'], data: selected ? { trip: selected } : {} }, { keepAlive: true });
+    usePoll(30_000, { only: ['stops', 'map'], data: tripParams }, { keepAlive: true });
 
     const refresh = () =>
         router.reload({
             only: ['stops', 'map'],
-            data: selected ? { trip: selected } : {},
+            data: tripParams,
             headers: { 'X-Fresh': '1' },
             onStart: () => setRefreshing(true),
             onFinish: () => setRefreshing(false),
         });
 
-    const select = (tripFeedId: string) => {
-        if (tripFeedId !== selected) {
-            router.reload({ only: ['map'], data: { trip: tripFeedId } });
+    const select = (network: Network, tripFeedId: string) => {
+        if (tripKey(network, tripFeedId) !== selected) {
+            router.reload({ only: ['map'], data: { trip: tripFeedId, network } });
         }
     };
 
@@ -142,7 +145,7 @@ function StopBoard({
     stop: StopArrivals;
     selected: string | undefined;
     colors: Record<string, string>;
-    onSelect: (tripFeedId: string) => void;
+    onSelect: (network: Network, tripFeedId: string) => void;
 }) {
     const hide = (network: Network, routeShortName: string) =>
         router.post(
@@ -180,12 +183,12 @@ function StopBoard({
                 <ol className={list}>
                     {stop.arrivals.map((arrival, index) => (
                         <ArrivalRow
-                            key={arrival.tripFeedId}
+                            key={tripKey(arrival.network, arrival.tripFeedId)}
                             arrival={arrival}
                             next={index === 0}
-                            selected={arrival.tripFeedId === selected}
-                            busColor={colors[arrival.tripFeedId]}
-                            onSelect={() => onSelect(arrival.tripFeedId)}
+                            selected={tripKey(arrival.network, arrival.tripFeedId) === selected}
+                            busColor={colors[tripKey(arrival.network, arrival.tripFeedId)]}
+                            onSelect={() => onSelect(arrival.network, arrival.tripFeedId)}
                             onHide={() => hide(arrival.network, arrival.routeShortName)}
                             onPassed={() => passed(arrival.network, arrival.tripFeedId)}
                         />
@@ -201,12 +204,10 @@ function StopBoard({
                             key={route.id}
                             type="button"
                             onClick={() => show(route.id)}
-                            aria-label={`Mostrar linha ${route.routeShortName}${route.network === 'metropolitan' ? ' metropolitana' : ''}`}
+                            aria-label={`Mostrar ${routeLabel({ route: route.routeShortName, network: route.network })}`}
                             className="min-h-9 rounded-full border border-zinc-200 bg-white px-3 text-sm text-zinc-600 hover:border-zinc-400"
                         >
-                            {route.network === 'metropolitan' && (
-                                <span className="mr-1 text-xs text-zinc-500">metropolitana</span>
-                            )}
+                            {route.network === 'metropolitan' && <NetworkBadge className="mr-1" />}
                             {route.routeShortName} ↺
                         </button>
                     ))}
@@ -253,9 +254,7 @@ function ArrivalRow({
                 </span>
                 <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm text-zinc-600">
-                        {arrival.network === 'metropolitan' && (
-                            <span className="mr-1 rounded bg-zinc-100 px-1 text-xs text-zinc-500">metropolitana</span>
-                        )}
+                        {arrival.network === 'metropolitan' && <NetworkBadge className="mr-1" />}
                         {arrival.routeLongName}
                     </span>
                     <span className="flex items-center gap-1 text-xs text-zinc-500">
