@@ -12,6 +12,8 @@ pub async fn initial_stop() -> laravel::Result<()> {
             name: "Avenida Governador Ivo Silveira",
             address: "Av. Gov. Ivo Silveira, 4276–4326",
             destination: "TICEN",
+            lat: Some(-27.598409),
+            lng: Some(-48.578141),
             ..
         }),
     )

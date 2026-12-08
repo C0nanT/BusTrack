@@ -8,7 +8,10 @@ use laravel::validation::invalid;
 use serde::Serialize;
 
 use crate::models::{Network, SIM_PROJECT_ID, Stop};
-use crate::services::mobilibus::{FoundStop, Lookup, Mobilibus};
+use crate::services::mobilibus::{Lookup, Mobilibus};
+
+/// How far from the SIM stop a metropolitan stop may stand to be suggested for it.
+const NEARBY_METRES: f64 = 150.0;
 
 #[laravel::query]
 pub struct Search {
@@ -20,7 +23,7 @@ pub struct Search {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Line {
+pub struct Line {
     short_name: String,
     long_name: String,
     headsign: String,
@@ -35,6 +38,12 @@ struct StopForm {
     address: String,
     destination: String,
     collecting_until: Option<Timestamp>,
+    lat: Option<f64>,
+    lng: Option<f64>,
+    metropolitan_stop_id: Option<i64>,
+    metropolitan_code: Option<String>,
+    metropolitan_name: Option<String>,
+    metropolitan_destination: Option<String>,
 }
 
 impl From<Stop> for StopForm {
@@ -46,6 +55,12 @@ impl From<Stop> for StopForm {
             address: stop.address,
             destination: stop.destination,
             collecting_until: stop.collecting_until,
+            lat: stop.lat,
+            lng: stop.lng,
+            metropolitan_stop_id: stop.metropolitan_stop_id,
+            metropolitan_code: stop.metropolitan_code,
+            metropolitan_name: stop.metropolitan_name,
+            metropolitan_destination: stop.metropolitan_destination,
         }
     }
 }
@@ -59,12 +74,26 @@ pub struct StoreStop {
     destination: String,
     column: Option<u32>,
     row: Option<u32>,
+    metropolitan_stop_id: Option<i64>,
+    #[validate(max_length(255), label = "destino metropolitano")]
+    metropolitan_destination: Option<String>,
 }
 
 #[laravel::input]
 #[validate(anyone)]
 pub struct UpdateStop {
     #[validate(required, max_length(255), label = "destino")]
+    destination: String,
+    metropolitan_stop_id: Option<i64>,
+    #[validate(max_length(255), label = "destino metropolitano")]
+    metropolitan_destination: Option<String>,
+}
+
+/// The metropolitan stop a stop is paired with, as saved on it.
+struct Link {
+    stop_id: i64,
+    code: Option<String>,
+    name: String,
     destination: String,
 }
 
@@ -109,11 +138,11 @@ pub async fn create(Query(search): Query<Search>, mobilibus: Inject<Mobilibus>) 
         }
     };
 
-    let lines = lines_of(&mobilibus, &found).await?;
+    let lines = lines_of(&mobilibus, Network::Sim, found.stop_id).await?;
 
     Ok(inertia::render(
         "Stops/Create",
-        props! { code, notFound => false, sourceUnavailable => lines.is_none(), stop => found, lines => lines.unwrap_or_default() },
+        props! { code, notFound => false, sourceUnavailable => lines.is_none(), stop => found, lines => lines.unwrap_or_default(), nearbyMetres => NEARBY_METRES },
     ))
 }
 
@@ -138,6 +167,15 @@ pub async fn store(mobilibus: Inject<Mobilibus>, Valid(form): Valid<StoreStop>) 
         invalid!(code => "Este ponto já está cadastrado.");
     }
 
+    let link = linked(
+        &mobilibus,
+        Some((found.lat, found.lng)),
+        None,
+        form.metropolitan_stop_id,
+        form.metropolitan_destination,
+    )
+    .await?;
+
     create!(Stop {
         project_id: SIM_PROJECT_ID,
         source_stop_id: found.stop_id,
@@ -145,19 +183,48 @@ pub async fn store(mobilibus: Inject<Mobilibus>, Valid(form): Valid<StoreStop>) 
         name: found.name,
         address: found.address,
         destination: form.destination,
+        lat: Some(found.lat),
+        lng: Some(found.lng),
+        metropolitan_stop_id: link.as_ref().map(|link| link.stop_id),
+        metropolitan_code: link.as_ref().and_then(|link| link.code.clone()),
+        metropolitan_name: link.as_ref().map(|link| link.name.clone()),
+        metropolitan_destination: link.map(|link| link.destination),
     })
     .await?;
 
     Ok(redirect!(index))
 }
 
-pub async fn edit(stop: Stop) -> Page {
-    inertia::render("Stops/Edit", props! { stop => StopForm::from(stop) })
+pub async fn edit(mut stop: Stop, mobilibus: Inject<Mobilibus>) -> laravel::Result<Page> {
+    keep_position(&mut stop, &mobilibus).await?;
+
+    Ok(inertia::render(
+        "Stops/Edit",
+        props! { stop => StopForm::from(stop), nearbyMetres => NEARBY_METRES },
+    ))
 }
 
-pub async fn update(mut stop: Stop, Valid(form): Valid<UpdateStop>) -> laravel::Result<Redirect> {
+pub async fn update(
+    mut stop: Stop,
+    mobilibus: Inject<Mobilibus>,
+    Valid(form): Valid<UpdateStop>,
+) -> laravel::Result<Redirect> {
+    let position = keep_position(&mut stop, &mobilibus).await?;
+    let link = linked(
+        &mobilibus,
+        position,
+        Some(&stop),
+        form.metropolitan_stop_id,
+        form.metropolitan_destination,
+    )
+    .await?;
+
     update!(stop {
         destination: form.destination,
+        metropolitan_stop_id: link.as_ref().map(|link| link.stop_id),
+        metropolitan_code: link.as_ref().and_then(|link| link.code.clone()),
+        metropolitan_name: link.as_ref().map(|link| link.name.clone()),
+        metropolitan_destination: link.map(|link| link.destination),
     })
     .await?;
 
@@ -170,10 +237,77 @@ pub async fn destroy(stop: Stop) -> laravel::Result<Redirect> {
     Ok(redirect!(index))
 }
 
+/// The position of a stop, found by its code and kept when the stop predates storing it.
+async fn keep_position(stop: &mut Stop, mobilibus: &Mobilibus) -> laravel::Result<Option<(f64, f64)>> {
+    if let Some(position) = stop.lat.zip(stop.lng) {
+        return Ok(Some(position));
+    }
+
+    let Lookup::Found(found) = mobilibus.find_stop(Network::Sim, &stop.code, None).await? else {
+        return Ok(None);
+    };
+    update!(stop {
+        lat: Some(found.lat),
+        lng: Some(found.lng),
+    })
+    .await?;
+
+    Ok(Some((found.lat, found.lng)))
+}
+
+/// The metropolitan stop chosen in the form, which must stand near the stop and come with its destination.
+/// `None` when the form unlinks the stop. A stop kept on the metropolitan stop it already has needs no lookup.
+async fn linked(
+    mobilibus: &Mobilibus,
+    position: Option<(f64, f64)>,
+    current: Option<&Stop>,
+    chosen: Option<i64>,
+    destination: Option<String>,
+) -> laravel::Result<Option<Link>> {
+    let Some(stop_id) = chosen else {
+        return Ok(None);
+    };
+    let destination = destination
+        .map(|destination| destination.trim().to_owned())
+        .unwrap_or_default();
+    if destination.is_empty() {
+        invalid!(metropolitan_destination => "Informe o destino metropolitano.");
+    }
+
+    if let Some(current) = current.filter(|current| current.metropolitan_stop_id == Some(stop_id)) {
+        return Ok(Some(Link {
+            stop_id,
+            code: current.metropolitan_code.clone(),
+            name: current.metropolitan_name.clone().unwrap_or_default(),
+            destination,
+        }));
+    }
+
+    let Some(position) = position else {
+        invalid!(metropolitan_stop_id => "Não foi possível localizar este ponto para vincular.");
+    };
+    let Some(nearby) = mobilibus
+        .stops_near(Network::Metropolitan, position, NEARBY_METRES)
+        .await?
+    else {
+        invalid!(metropolitan_stop_id => "A Mobilibus não respondeu. Tente de novo em instantes.");
+    };
+    let Some(found) = nearby.into_iter().find(|nearby| nearby.stop.stop_id == stop_id) else {
+        invalid!(metropolitan_stop_id => "Este ponto metropolitano não fica perto do ponto.");
+    };
+
+    Ok(Some(Link {
+        stop_id,
+        code: found.stop.code,
+        name: found.stop.name,
+        destination,
+    }))
+}
+
 /// The distinct lines serving the stop with the destinations they announce, so the user can confirm the side of the street.
 /// `None` when the source failed.
-async fn lines_of(mobilibus: &Mobilibus, found: &FoundStop) -> laravel::Result<Option<Vec<Line>>> {
-    let Some(departures) = mobilibus.preview_departures(Network::Sim, found.stop_id).await? else {
+async fn lines_of(mobilibus: &Mobilibus, network: Network, source_stop_id: i64) -> laravel::Result<Option<Vec<Line>>> {
+    let Some(departures) = mobilibus.preview_departures(network, source_stop_id).await? else {
         return Ok(None);
     };
 
@@ -201,5 +335,6 @@ async fn lines_of(mobilibus: &Mobilibus, found: &FoundStop) -> laravel::Result<O
 }
 
 pub mod hidden_routes;
+pub mod metropolitan_stops;
 pub mod passages;
 pub mod tiles;
