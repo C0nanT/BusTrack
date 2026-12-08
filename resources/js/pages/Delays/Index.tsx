@@ -1,0 +1,165 @@
+import { Head, router } from '@inertiajs/react';
+
+import NavLink from '../../components/NavLink';
+
+interface RouteSummary {
+    route: string;
+    tripsWithDelay: number;
+    meanMinutes: number | null;
+    medianMinutes: number | null;
+    notPassed: number;
+    noData: number;
+    withoutTimetable: number;
+}
+
+interface Filters {
+    stop: number | null;
+    route: string | null;
+    from: string;
+    to: string;
+}
+
+interface Props {
+    stops: { id: number; name: string }[];
+    routes: string[];
+    filters: Filters;
+    summary: RouteSummary[];
+}
+
+const fieldClass = 'min-h-11 w-full min-w-0 rounded border border-zinc-300 bg-white px-3 text-base';
+
+const minutesFormat = new Intl.NumberFormat('pt-BR', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+    signDisplay: 'exceptZero',
+});
+
+function minutes(value: number | null) {
+    return value === null ? '-' : minutesFormat.format(value);
+}
+
+export default function Index({ stops, routes, filters, summary }: Props) {
+    function filter(changes: Partial<Filters>) {
+        const next = { ...filters, ...changes };
+
+        router.get(
+            '/delays',
+            {
+                stop: next.stop || undefined,
+                route: next.route || undefined,
+                from: next.from || undefined,
+                to: next.to || undefined,
+            },
+            { preserveState: true, replace: true },
+        );
+    }
+
+    return (
+        <>
+            <Head title="Atrasos" />
+            <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-4 bg-zinc-50 px-4 py-6 text-zinc-900">
+                <header className="flex items-baseline justify-between">
+                    <h1 className="text-xl font-semibold">Atrasos</h1>
+                    <NavLink href="/">Chegadas</NavLink>
+                </header>
+
+                <form
+                    className="flex flex-col gap-3 rounded-lg bg-white p-3 shadow-sm"
+                    onSubmit={(e) => e.preventDefault()}
+                >
+                    <label className="flex flex-col gap-1 text-sm">
+                        Ponto
+                        <select
+                            value={filters.stop ?? ''}
+                            onChange={(e) => filter({ stop: e.target.value ? Number(e.target.value) : null })}
+                            className={fieldClass}
+                        >
+                            {stops.map((stop) => (
+                                <option key={stop.id} value={stop.id}>
+                                    {stop.name}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <label className="flex flex-col gap-1 text-sm">
+                        Linha
+                        <select
+                            value={filters.route ?? ''}
+                            onChange={(e) => filter({ route: e.target.value || null })}
+                            className={fieldClass}
+                        >
+                            <option value="">Todas</option>
+                            {routes.map((route) => (
+                                <option key={route} value={route}>
+                                    {route}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <div className="grid grid-cols-2 gap-3">
+                        <label className="flex min-w-0 flex-col gap-1 text-sm">
+                            De
+                            <input
+                                type="date"
+                                value={filters.from}
+                                onChange={(e) => filter({ from: e.target.value })}
+                                className={fieldClass}
+                            />
+                        </label>
+                        <label className="flex min-w-0 flex-col gap-1 text-sm">
+                            Até
+                            <input
+                                type="date"
+                                value={filters.to}
+                                onChange={(e) => filter({ to: e.target.value })}
+                                className={fieldClass}
+                            />
+                        </label>
+                    </div>
+                </form>
+
+                {summary.length === 0 ? (
+                    <p className="rounded-lg bg-white p-4 text-sm text-zinc-500 shadow-sm">
+                        Nenhuma passagem registrada neste período.
+                    </p>
+                ) : (
+                    <SummaryTable summary={summary} />
+                )}
+            </main>
+        </>
+    );
+}
+
+function SummaryTable({ summary }: { summary: RouteSummary[] }) {
+    return (
+        <div className="overflow-x-auto rounded-lg bg-white shadow-sm">
+            <table className="w-full min-w-max text-sm">
+                <caption className="sr-only">Atraso por linha, em minutos</caption>
+                <thead>
+                    <tr className="border-b border-zinc-200 text-left text-zinc-500">
+                        <th className="px-3 py-2 font-medium">Linha</th>
+                        <th className="px-3 py-2 text-right font-medium">Viagens</th>
+                        <th className="px-3 py-2 text-right font-medium">Média</th>
+                        <th className="px-3 py-2 text-right font-medium">Mediana</th>
+                        <th className="px-3 py-2 text-right font-medium">Não passou</th>
+                        <th className="px-3 py-2 text-right font-medium">Sem dados</th>
+                        <th className="px-3 py-2 text-right font-medium">Sem tabela</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {summary.map((row) => (
+                        <tr key={row.route} className="border-b border-zinc-100 last:border-0">
+                            <th className="px-3 py-2 text-left font-semibold">{row.route}</th>
+                            <td className="px-3 py-2 text-right tabular-nums">{row.tripsWithDelay}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{minutes(row.meanMinutes)}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{minutes(row.medianMinutes)}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{row.notPassed}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{row.noData}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{row.withoutTimetable}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+}
