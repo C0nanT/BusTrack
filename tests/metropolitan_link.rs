@@ -47,11 +47,11 @@ async fn nearby_metropolitan_stops_are_suggested_nearest_first_including_those_w
     app.get("/stops/metropolitan/suggestions?lat=-27.598409&lng=-48.578141")
         .await
         .assert_ok()
-        .assert_json_count(5)
+        .assert_json_count(6)
         .assert_json_path("0.distance", 4)
-        .assert_json_path("4.stopId", 28456900)
-        .assert_json_path("4.code", "180")
-        .assert_json_path("4.distance", 98)
+        .assert_json_path("5.stopId", 28456900)
+        .assert_json_path("5.code", "180")
+        .assert_json_path("5.distance", 98)
         .assert_json_path("2.code", serde_json::Value::Null);
 }
 

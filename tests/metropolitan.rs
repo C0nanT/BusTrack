@@ -87,8 +87,10 @@ async fn the_metropolitan_destination_matches_by_containing_it_while_the_sim_nee
         .has_count("stops.0.arrivals", 3)
         .equals("stops.0.arrivals.0.routeShortName", "0362")
         .equals("stops.0.arrivals.0.minutes", 11)
-        .equals("stops.0.arrivals.1.routeShortName", "0362")
-        .equals("stops.0.arrivals.1.minutes", 51)
+        .equals("stops.0.arrivals.1.routeShortName", "0369")
+        .equals("stops.0.arrivals.1.minutes", 37)
+        .equals("stops.0.arrivals.2.routeShortName", "0362")
+        .equals("stops.0.arrivals.2.minutes", 51)
         .equals("stops.0.arrivals.2.network", "metropolitan");
 
     Ok(())
@@ -144,6 +146,7 @@ async fn each_network_reuses_its_answer_for_thirty_seconds_on_its_own(app: Appli
 
     let metropolitan = SourceRequest::query()
         .filter(SourceRequest::network.eq(Network::Metropolitan))
+        .filter(SourceRequest::endpoint.eq("https://mobilibus.com/api/departures"))
         .count()
         .await?;
     assert_eq!(metropolitan, 2);
