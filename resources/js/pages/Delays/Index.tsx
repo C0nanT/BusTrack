@@ -1,5 +1,6 @@
 import { Head, router } from '@inertiajs/react';
 
+import LiveReliability, { type LiveReliabilityData } from '../../components/delays/LiveReliability';
 import SlotsTable, { type Slot } from '../../components/delays/SlotsTable';
 import NavLink from '../../components/NavLink';
 
@@ -29,6 +30,7 @@ interface Props {
     routes: string[];
     filters: Filters;
     summary: RouteSummary[];
+    liveReliability: LiveReliabilityData;
     slots: Slot[];
 }
 
@@ -50,7 +52,7 @@ function percent(value: number | null) {
     return value === null ? '-' : `${percentFormat.format(value)}%`;
 }
 
-export default function Index({ stops, routes, filters, summary, slots }: Props) {
+export default function Index({ stops, routes, filters, summary, liveReliability, slots }: Props) {
     function filter(changes: Partial<Filters>) {
         const next = { ...filters, ...changes };
 
@@ -138,6 +140,8 @@ export default function Index({ stops, routes, filters, summary, slots }: Props)
                     <SummaryTable summary={summary} />
                 )}
                 {slots.length > 0 && <SlotsTable slots={slots} />}
+
+                <LiveReliability reliability={liveReliability} />
             </main>
         </>
     );

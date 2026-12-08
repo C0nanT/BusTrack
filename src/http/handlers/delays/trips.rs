@@ -18,6 +18,10 @@ pub enum Outcome {
 /// One trip at the stop on one operating day. A manual passage settles it over the GPS one.
 #[derive(Clone, Debug)]
 pub struct Trip {
+    pub trip_feed_id: String,
+    pub origin: PassageOrigin,
+    /// The real time at the stop, when the trip passed.
+    pub passed_at: Option<Timestamp>,
     pub route: String,
     pub operating_on: Date,
     pub scheduled_at: Option<Timestamp>,
@@ -51,6 +55,9 @@ pub async fn load(stop_id: i64, from: Date, to: Date) -> laravel::Result<Vec<Tri
 
 fn trip(passage: &Passage) -> Trip {
     Trip {
+        trip_feed_id: passage.trip_feed_id.clone(),
+        origin: passage.origin,
+        passed_at: passage.passed_at.filter(|_| passage.status == PassageStatus::Passed),
         route: passage.route_short_name.clone(),
         operating_on: passage.operating_on,
         scheduled_at: passage.scheduled_at,
