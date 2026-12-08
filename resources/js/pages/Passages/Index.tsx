@@ -4,10 +4,11 @@ import NavLink from '../../components/NavLink';
 import Page from '../../components/Page';
 import RowMenu from '../../components/RowMenu';
 import { empty, list, meta, primaryButton, row } from '../../components/styles';
-import type { Paginated, PassageStatus } from '../../types';
+import type { Network, Paginated, PassageStatus } from '../../types';
 
 interface Passage {
     id: number;
+    network: Network;
     stopName: string;
     routeShortName: string;
     operatingOn: string;
@@ -36,7 +37,14 @@ export default function Index({ passages }: { passages: Paginated<Passage> }) {
                                     {passage.routeShortName}
                                 </span>
                                 <span className="min-w-0 flex-1">
-                                    <span className="block truncate text-sm text-zinc-600">{passage.stopName}</span>
+                                    <span className="block truncate text-sm text-zinc-600">
+                                        {passage.network === 'metropolitan' && (
+                                            <span className="mr-1 rounded bg-zinc-100 px-1 text-xs text-zinc-500">
+                                                metropolitana
+                                            </span>
+                                        )}
+                                        {passage.stopName}
+                                    </span>
                                     <span className={`block ${meta}`}>
                                         {passage.operatingOn}
                                         {passage.scheduledTime && ` · tabela ${passage.scheduledTime}`}

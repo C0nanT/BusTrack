@@ -1,22 +1,30 @@
 import { Link, useForm } from '@inertiajs/react';
 
+import type { Network } from '../../types';
 import { FieldError } from '../../components/StopFields';
 import Page from '../../components/Page';
 import { card, field, label, primaryButton, secondaryLink } from '../../components/styles';
 
 interface Props {
-    stops: { id: number; name: string; code: string }[];
+    stops: { id: number; name: string; code: string; networks: Network[] }[];
+    routes: { stopId: number; network: Network; routeShortName: string }[];
     today: string;
 }
 
-export default function Create({ stops, today }: Props) {
+export default function Create({ stops, routes, today }: Props) {
     const form = useForm({
         stop_id: stops[0]?.id ?? '',
+        network: 'sim' as Network,
         route_short_name: '',
         date: today,
         time: '',
         status: 'passed',
     });
+
+    const networks = stops.find((stop) => stop.id === form.data.stop_id)?.networks ?? ['sim'];
+    const suggestions = routes.filter(
+        (route) => route.stopId === form.data.stop_id && route.network === form.data.network,
+    );
 
     return (
         <Page title="Lançar passagem">
@@ -32,7 +40,13 @@ export default function Create({ stops, today }: Props) {
                         Ponto
                         <select
                             value={form.data.stop_id}
-                            onChange={(event) => form.setData('stop_id', Number(event.target.value))}
+                            onChange={(event) => {
+                                form.setData((data) => ({
+                                    ...data,
+                                    stop_id: Number(event.target.value),
+                                    network: 'sim',
+                                }));
+                            }}
                             className={field}
                         >
                             {stops.map((stop) => (
@@ -44,13 +58,34 @@ export default function Create({ stops, today }: Props) {
                         <FieldError message={form.errors.stop_id} />
                     </label>
 
+                    {networks.length > 1 && (
+                        <label className={label}>
+                            Rede
+                            <select
+                                value={form.data.network}
+                                onChange={(event) => form.setData('network', event.target.value as Network)}
+                                className={field}
+                            >
+                                <option value="sim">SIM</option>
+                                <option value="metropolitan">Metropolitana</option>
+                            </select>
+                            <FieldError message={form.errors.network} />
+                        </label>
+                    )}
+
                     <label className={label}>
                         Linha
                         <input
+                            list="route-suggestions"
                             value={form.data.route_short_name}
                             onChange={(event) => form.setData('route_short_name', event.target.value)}
                             className={field}
                         />
+                        <datalist id="route-suggestions">
+                            {suggestions.map((route) => (
+                                <option key={route.routeShortName} value={route.routeShortName} />
+                            ))}
+                        </datalist>
                         <FieldError message={form.errors.route_short_name} />
                     </label>
 
