@@ -83,12 +83,21 @@ fn sim_board_of(route_short_name: &str) -> Value {
     sim
 }
 
-async fn fake_both_networks(app: &Application, route_short_name: &str) -> laravel::Result<laravel::http::client::HttpFake> {
+async fn fake_both_networks(
+    app: &Application,
+    route_short_name: &str,
+) -> laravel::Result<laravel::http::client::HttpFake> {
     app.seed(seeders::initial_stop).await;
     app.seed(seeders::metropolitan_link).await;
     Ok(client::fake()
-        .with("mobilibus.com/api/departures*project_id=332*", sim_board_of(route_short_name))
-        .with("mobilibus.com/api/departures*project_id=625*", departures_625_28455621())
+        .with(
+            "mobilibus.com/api/departures*project_id=332*",
+            sim_board_of(route_short_name),
+        )
+        .with(
+            "mobilibus.com/api/departures*project_id=625*",
+            departures_625_28455621(),
+        )
         .prevent_stray_requests())
 }
 
@@ -142,7 +151,9 @@ async fn hiding_a_sim_line_keeps_the_metropolitan_line_with_the_same_number(app:
 }
 
 #[laravel::test]
-async fn showing_a_hidden_metropolitan_line_brings_it_back_without_touching_the_sim_line(app: Application) -> laravel::Result<()> {
+async fn showing_a_hidden_metropolitan_line_brings_it_back_without_touching_the_sim_line(
+    app: Application,
+) -> laravel::Result<()> {
     let _http = fake_both_networks(&app, "0362").await?;
     let stop = Stop::query().first().await?.unwrap();
     let hidden = create!(HiddenRoute {

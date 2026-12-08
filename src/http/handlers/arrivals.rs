@@ -31,6 +31,7 @@ struct StopArrivals {
 #[serde(rename_all = "camelCase")]
 struct HiddenLine {
     id: i64,
+    network: Network,
     route_short_name: String,
 }
 
@@ -107,6 +108,7 @@ pub async fn index(
                 .into_iter()
                 .map(|route| HiddenLine {
                     id: route.id,
+                    network: route.network,
                     route_short_name: route.route_short_name,
                 })
                 .collect(),
