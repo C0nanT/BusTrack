@@ -174,8 +174,11 @@ async fn showing_a_hidden_metropolitan_line_brings_it_back_without_touching_the_
         .assert_inertia()
         .has_count("stops.0.hiddenRoutes", 0)
         .equals("stops.0.arrivals.1.routeShortName", "0362")
-        .equals("stops.0.arrivals.1.network", "metropolitan")
-        .equals("stops.0.arrivals.1.minutes", 11);
+        .equals("stops.0.arrivals.1.network", "sim")
+        .equals("stops.0.arrivals.1.minutes", 9)
+        .equals("stops.0.arrivals.2.routeShortName", "0362")
+        .equals("stops.0.arrivals.2.network", "metropolitan")
+        .equals("stops.0.arrivals.2.minutes", 11);
 
     Ok(())
 }
