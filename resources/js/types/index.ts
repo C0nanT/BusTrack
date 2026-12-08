@@ -6,6 +6,22 @@ export interface Paginated<T> {
     last_page: number;
 }
 
+export interface TripMap {
+    tripFeedId: string;
+    color: string;
+    failed: boolean;
+    path: [number, number][];
+    stop: { lat: number; lng: number } | null;
+    bus: {
+        vehicleId: string;
+        lat: number;
+        lng: number;
+        heading: number;
+        positionAt: string;
+        ageSeconds: number;
+    } | null;
+}
+
 export type PassageStatus = 'passed' | 'not_passed' | 'no_data';
 
 export interface StopForm {
