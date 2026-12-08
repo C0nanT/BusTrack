@@ -22,3 +22,11 @@ pub fn departures_920652() -> Value {
 pub fn trip_details_3172899() -> Value {
     fixture(include_str!("../fixtures/trip_details_332_3172899.json"))
 }
+
+/// How many calls went to the departures endpoint, whatever else the page asked the source.
+pub fn departures_calls(http: &laravel::http::client::HttpFake) -> usize {
+    http.sent()
+        .iter()
+        .filter(|request| request.url().contains("mobilibus.com/api/departures"))
+        .count()
+}

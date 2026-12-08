@@ -2,7 +2,7 @@ mod common;
 
 use app::models::{FailureReason, Outcome, SourceRequest, Stop, Trigger};
 use app::seeders;
-use common::{departures_920652, fixture, sao_paulo};
+use common::{departures_920652, departures_calls, fixture, sao_paulo, trip_details_3172899};
 use laravel::http::client;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -51,7 +51,9 @@ async fn the_home_page_lists_the_next_hour_of_arrivals_in_order(app: Application
 #[laravel::test]
 async fn at_least_three_arrivals_are_listed_when_the_next_hour_is_empty(app: Application) {
     app.seed(seeders::initial_stop).await;
-    let _http = client::fake().with("mobilibus.com/api/departures*", departures_920652());
+    let _http = client::fake()
+        .with("mobilibus.com/api/departures*", departures_920652())
+        .with("mobilibus.com/api/trip-details*", trip_details_3172899());
     app.travel_to(monday("13:30:00"));
 
     app.get("/")
@@ -92,7 +94,9 @@ async fn only_trips_heading_to_the_stop_destination_are_listed(app: Application)
 #[laravel::test]
 async fn polling_reloads_the_arrivals(app: Application) {
     app.seed(seeders::initial_stop).await;
-    let http = client::fake().with("mobilibus.com/api/departures*", departures_920652());
+    let http = client::fake()
+        .with("mobilibus.com/api/departures*", departures_920652())
+        .with("mobilibus.com/api/trip-details*", trip_details_3172899());
     app.travel_to(monday("09:35:06"));
 
     let page = app.get("/").await.assert_inertia();
@@ -102,18 +106,23 @@ async fn polling_reloads_the_arrivals(app: Application) {
         .await
         .equals("stops.0.arrivals.0.minutes", 2);
 
-    http.assert_sent_count(2);
+    assert_eq!(departures_calls(&http), 2);
 }
 
 #[laravel::test]
 async fn every_source_call_is_recorded(app: Application) -> laravel::Result<()> {
     app.seed(seeders::initial_stop).await;
-    let _http = client::fake().with("mobilibus.com/api/departures*", departures_920652());
+    let _http = client::fake()
+        .with("mobilibus.com/api/departures*", departures_920652())
+        .with("mobilibus.com/api/trip-details*", trip_details_3172899());
     app.travel_to(monday("09:35:06"));
 
     app.get("/").await.assert_ok();
 
-    let requests = SourceRequest::query().get().await?;
+    let requests = SourceRequest::query()
+        .filter(SourceRequest::endpoint.like("%/departures%"))
+        .get()
+        .await?;
     assert_eq!(requests.len(), 1);
     assert_eq!(requests[0].outcome, Outcome::Success);
     assert_eq!(requests[0].trigger, Trigger::Adhoc);
@@ -127,7 +136,9 @@ async fn every_source_call_is_recorded(app: Application) -> laravel::Result<()> 
 #[laravel::test]
 async fn opening_the_page_twice_within_thirty_seconds_calls_the_source_once(app: Application) -> laravel::Result<()> {
     app.seed(seeders::initial_stop).await;
-    let http = client::fake().with("mobilibus.com/api/departures*", departures_920652());
+    let http = client::fake()
+        .with("mobilibus.com/api/departures*", departures_920652())
+        .with("mobilibus.com/api/trip-details*", trip_details_3172899());
     app.travel_to(monday("09:35:06"));
 
     app.get("/").await.assert_ok();
@@ -137,12 +148,18 @@ async fn opening_the_page_twice_within_thirty_seconds_calls_the_source_once(app:
         .assert_inertia()
         .equals("stops.0.arrivals.0.minutes", 3);
 
-    http.assert_sent_count(1);
-    assert_eq!(SourceRequest::query().count().await?, 1);
+    assert_eq!(departures_calls(&http), 1);
+    assert_eq!(
+        SourceRequest::query()
+            .filter(SourceRequest::endpoint.like("%/departures%"))
+            .count()
+            .await?,
+        1
+    );
 
     app.travel(11.seconds());
     app.get("/").await.assert_ok();
-    http.assert_sent_count(2);
+    assert_eq!(departures_calls(&http), 2);
 
     Ok(())
 }
