@@ -1,5 +1,6 @@
 import { Head, router } from '@inertiajs/react';
 
+import LiveReliability, { type LiveReliabilityData } from '../../components/delays/LiveReliability';
 import NavLink from '../../components/NavLink';
 
 interface RouteSummary {
@@ -24,6 +25,7 @@ interface Props {
     routes: string[];
     filters: Filters;
     summary: RouteSummary[];
+    liveReliability: LiveReliabilityData;
 }
 
 const fieldClass = 'min-h-11 w-full min-w-0 rounded border border-zinc-300 bg-white px-3 text-base';
@@ -38,7 +40,7 @@ function minutes(value: number | null) {
     return value === null ? '-' : minutesFormat.format(value);
 }
 
-export default function Index({ stops, routes, filters, summary }: Props) {
+export default function Index({ stops, routes, filters, summary, liveReliability }: Props) {
     function filter(changes: Partial<Filters>) {
         const next = { ...filters, ...changes };
 
@@ -125,6 +127,8 @@ export default function Index({ stops, routes, filters, summary }: Props) {
                 ) : (
                     <SummaryTable summary={summary} />
                 )}
+
+                <LiveReliability reliability={liveReliability} />
             </main>
         </>
     );
