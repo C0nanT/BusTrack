@@ -1,5 +1,6 @@
 mod summary;
 mod trips;
+mod weekly;
 
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
@@ -75,6 +76,7 @@ pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
             routes,
             filters,
             summary => summary::by_route(&trips),
+            weekly => weekly::by_week(&trips),
         },
     ))
 }

@@ -52,7 +52,7 @@ fn summarize(route: &str, outcomes: &[&Outcome]) -> RouteSummary {
 }
 
 /// `sorted` ascending.
-fn median(sorted: &[f64]) -> Option<f64> {
+pub fn median(sorted: &[f64]) -> Option<f64> {
     let middle = sorted.len() / 2;
     match sorted.len() {
         0 => None,

@@ -1,6 +1,10 @@
 import { Head, router } from '@inertiajs/react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 
+import type { WeekRoute } from '../../components/delays/WeeklyChart';
 import NavLink from '../../components/NavLink';
+
+const WeeklyChart = lazy(() => import('../../components/delays/WeeklyChart'));
 
 interface RouteSummary {
     route: string;
@@ -24,6 +28,7 @@ interface Props {
     routes: string[];
     filters: Filters;
     summary: RouteSummary[];
+    weekly: WeekRoute[];
 }
 
 const fieldClass = 'min-h-11 w-full min-w-0 rounded border border-zinc-300 bg-white px-3 text-base';
@@ -38,7 +43,10 @@ function minutes(value: number | null) {
     return value === null ? '-' : minutesFormat.format(value);
 }
 
-export default function Index({ stops, routes, filters, summary }: Props) {
+export default function Index({ stops, routes, filters, summary, weekly }: Props) {
+    const [mounted, setMounted] = useState(false);
+    useEffect(() => setMounted(true), []);
+
     function filter(changes: Partial<Filters>) {
         const next = { ...filters, ...changes };
 
@@ -124,6 +132,12 @@ export default function Index({ stops, routes, filters, summary }: Props) {
                     </p>
                 ) : (
                     <SummaryTable summary={summary} />
+                )}
+
+                {mounted && weekly.length > 0 && (
+                    <Suspense fallback={null}>
+                        <WeeklyChart weekly={weekly} routes={routes} />
+                    </Suspense>
                 )}
             </main>
         </>
