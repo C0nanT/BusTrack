@@ -86,7 +86,6 @@ pub async fn index(
             .await?;
         let listed = upcoming(&stop, departures, &hidden, now);
         listed_all.extend(listed.iter().cloned().map(|departure| ListedDeparture {
-            project_id: stop.project_id,
             source_stop_id: stop.source_stop_id,
             departure,
         }));
@@ -148,9 +147,9 @@ fn upcoming(stop: &Stop, departures: Vec<Departure>, hidden: &[HiddenRoute], now
         .filter(|departure| {
             stop.heads_to(&departure.headsign)
                 && departure.expected_at >= now
-                && !hidden
-                    .iter()
-                    .any(|route| route.route_short_name == departure.route_short_name)
+                && !hidden.iter().any(|route| {
+                    route.network == departure.network && route.route_short_name == departure.route_short_name
+                })
         })
         .collect();
     departures.sort_by_key(|departure| departure.expected_at);

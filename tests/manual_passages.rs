@@ -1,6 +1,6 @@
 mod common;
 
-use app::models::{Passage, PassageOrigin, PassageStatus, Prediction, Stop};
+use app::models::{Network, Passage, PassageOrigin, PassageStatus, Prediction, Stop};
 use common::sao_paulo;
 use laravel::http::client;
 use laravel::model::create;
@@ -61,6 +61,7 @@ async fn passed_now_records_a_manual_passage_at_the_current_time(app: Applicatio
     assert_eq!(passage.route_short_name, "670");
     assert_eq!(passage.operating_on, date(2026, 12, 8));
     assert_eq!(passage.scheduled_at, Some(sao_paulo("2026-12-08T10:27:22").timestamp()));
+    assert_eq!(passage.network, Network::Sim);
 
     Ok(())
 }

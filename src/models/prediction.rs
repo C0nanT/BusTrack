@@ -2,7 +2,7 @@ use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 
-use crate::models::{SourceRequest, Stop, Trigger};
+use crate::models::{Network, SourceRequest, Stop, Trigger};
 
 /// One trip's arrival at a stop as reported by one successful source request.
 #[model]
@@ -10,6 +10,8 @@ pub struct Prediction {
     pub id: i64,
     pub stop_id: i64,
     pub source_request_id: i64,
+    #[default]
+    pub network: Network,
     pub trip_feed_id: String,
     pub route_short_name: String,
     /// Timetable time at the stop; the source only reports it while the trip is not live.

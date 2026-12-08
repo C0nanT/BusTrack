@@ -1,7 +1,7 @@
 mod common;
 
 use app::console::collect_departures;
-use app::models::{Passage, PassageOrigin, PassageStatus, Stop};
+use app::models::{Network, Passage, PassageOrigin, PassageStatus, Stop};
 use app::seeders;
 use common::{board, live, sao_paulo, scheduled};
 use laravel::http::client;
@@ -65,6 +65,7 @@ async fn a_bus_whose_vehicle_moves_past_the_stop_has_passed(app: Application) ->
     assert_eq!(passage.origin, PassageOrigin::Gps);
     assert_eq!(passage.operating_on, date(2026, 12, 8));
     assert_eq!(passage.passed_at, Some(sao_paulo("2026-12-08T11:05:10").timestamp()));
+    assert_eq!(passage.network, Network::Sim);
 
     Ok(())
 }

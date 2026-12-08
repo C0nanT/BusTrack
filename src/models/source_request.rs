@@ -3,7 +3,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::Stop;
+use crate::models::{Network, Stop};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -33,6 +33,8 @@ pub enum Trigger {
 pub struct SourceRequest {
     pub id: i64,
     pub stop_id: Option<i64>,
+    #[default]
+    pub network: Network,
     pub endpoint: String,
     pub started_at: Timestamp,
     pub duration_ms: i64,

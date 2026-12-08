@@ -12,9 +12,12 @@ pub struct StoreHiddenRoute {
 
 pub async fn store(stop: Stop, Valid(form): Valid<StoreHiddenRoute>) -> laravel::Result<Redirect> {
     HiddenRoute::first_or_create(
-        HiddenRoute::stop_id.eq(stop.id) & HiddenRoute::route_short_name.eq(form.route_short_name.clone()),
+        HiddenRoute::stop_id.eq(stop.id)
+            & HiddenRoute::network.eq(stop.network())
+            & HiddenRoute::route_short_name.eq(form.route_short_name.clone()),
         create!(HiddenRoute {
             stop_id: stop.id,
+            network: stop.network(),
             ..form
         }),
     )

@@ -6,7 +6,6 @@ use crate::services::mobilibus::{Departure, DepartureStatus, Mobilibus, TripDeta
 /// A list item the map may show, with the stop it belongs to.
 #[derive(Clone)]
 pub struct ListedDeparture {
-    pub project_id: i32,
     pub source_stop_id: i64,
     pub departure: Departure,
 }
@@ -73,11 +72,10 @@ pub async fn load(
 ) -> laravel::Result<TripMap> {
     let buses = live_buses(mobilibus, listed, &item.departure.trip_feed_id, now).await?;
     let ListedDeparture {
-        project_id,
         source_stop_id,
         departure,
     } = item;
-    let details = mobilibus.trip_details(project_id, departure.trip_id).await?;
+    let details = mobilibus.trip_details(departure.network, departure.trip_id).await?;
     let status = departure.status();
 
     let Some(details) = details else {
@@ -142,7 +140,7 @@ async fn live_buses(
         {
             continue;
         }
-        let Some(details) = mobilibus.trip_details(item.project_id, departure.trip_id).await? else {
+        let Some(details) = mobilibus.trip_details(departure.network, departure.trip_id).await? else {
             continue;
         };
         buses.extend(bus_of(&details, departure, now).map(|mut bus| {

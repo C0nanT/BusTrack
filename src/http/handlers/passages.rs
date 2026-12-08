@@ -229,6 +229,7 @@ async fn closest_trip(
             Some(Candidate {
                 ranked_at: scheduled_at,
                 trip: TripRef {
+                    network: prediction.network,
                     trip_feed_id: prediction.trip_feed_id,
                     route_short_name: prediction.route_short_name,
                     operating_on: prediction.operating_on?,
@@ -255,6 +256,7 @@ async fn closest_trip(
             Candidate {
                 ranked_at: departure.expected_at,
                 trip: TripRef {
+                    network: departure.network,
                     trip_feed_id: departure.trip_feed_id,
                     route_short_name: departure.route_short_name,
                     operating_on: departure.operating_on,

@@ -1,6 +1,6 @@
 use laravel::prelude::*;
 
-use crate::models::SIM_PROJECT_ID;
+use crate::models::Network;
 use crate::services::mobilibus::{self, FoundStop, Mobilibus};
 
 /// The stops on one map tile, for picking a stop on the map.
@@ -13,7 +13,7 @@ pub async fn show(
     }
 
     let stops = mobilibus
-        .tile_stops(SIM_PROJECT_ID, column, row)
+        .tile_stops(Network::Sim, column, row)
         .await?
         .ok_or_else(|| laravel::abort(503))?;
 

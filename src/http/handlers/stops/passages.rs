@@ -32,6 +32,7 @@ pub async fn store(stop: Stop, Valid(form): Valid<StorePassage>) -> laravel::Res
         .await?;
 
     let trip = TripRef {
+        network: latest.network,
         trip_feed_id: form.trip_feed_id,
         route_short_name: latest.route_short_name,
         operating_on,
