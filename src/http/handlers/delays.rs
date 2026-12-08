@@ -1,3 +1,4 @@
+mod slots;
 mod summary;
 mod trips;
 mod weekly;
@@ -72,11 +73,12 @@ pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
     Ok(inertia::render(
         "Delays/Index",
         props! {
-            stops,
-            routes,
-            filters,
-            summary => summary::by_route(&trips),
-            weekly => weekly::by_week(&trips),
-        },
+        stops,
+        routes,
+        filters,
+        summary => summary::by_route(&trips),
+                weekly => weekly::by_week(&trips),
+                slots => slots::by_route_and_slot(&trips),
+            },
     ))
 }

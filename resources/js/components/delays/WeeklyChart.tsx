@@ -80,7 +80,7 @@ export default function WeeklyChart({ weekly, routes }: { weekly: WeekRoute[]; r
                         <ReferenceLine y={0} stroke={MUTED} />
                         <Tooltip
                             cursor={{ fill: '#f4f4f5' }}
-                            labelFormatter={(weekStart) => `Semana de ${weekLabel(String(weekStart))}`}
+                            labelFormatter={(weekStart) => `Semana de ${weekLabel(weekStart as string)}`}
                             formatter={(value, route) => [
                                 `${minutesFormat.format(Number(value))} min`,
                                 `Linha ${route}`,
