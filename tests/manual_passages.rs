@@ -1,7 +1,8 @@
 mod common;
 
 use app::models::{Network, Passage, PassageOrigin, PassageStatus, Prediction, Stop};
-use common::sao_paulo;
+use app::seeders;
+use common::{departures_625_28455621, sao_paulo};
 use laravel::http::client;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -386,6 +387,222 @@ async fn the_line_must_exist_at_the_stop(app: Application) -> laravel::Result<()
         .assert_invalid(&["route_short_name"]);
 
     assert_eq!(Passage::query().count().await?, 0);
+
+    Ok(())
+}
+
+const SIM_TRIP: &str = "sim-670-1030";
+const METROPOLITAN_TRIP: &str = "metro-670-1045";
+
+/// A SIM and a metropolitan line both numbered 670, the SIM one scheduled closer to 10h31.
+async fn stop_with_same_number_in_both_networks() -> laravel::Result<Stop> {
+    let stop = Stop::factory().create().await?;
+    for (network, trip, at) in [
+        (Network::Sim, SIM_TRIP, "10:30:00"),
+        (Network::Metropolitan, METROPOLITAN_TRIP, "10:45:00"),
+    ] {
+        let at = sao_paulo(&format!("2026-12-08T{at}")).timestamp();
+        create!(Prediction::factory() {
+            stop: &stop,
+            network: network,
+            trip_feed_id: trip,
+            route_short_name: "670",
+            scheduled_at: Some(at),
+            expected_at: at,
+            operating_on: Some(date(2026, 12, 8)),
+        })
+        .await?;
+    }
+
+    Ok(stop)
+}
+
+#[laravel::test]
+async fn passed_now_on_a_metropolitan_bus_records_the_network(app: Application) -> laravel::Result<()> {
+    let stop = stop_with_same_number_in_both_networks().await?;
+    app.travel_to(sao_paulo("2026-12-08T10:46:00"));
+
+    app.post(format!("/stops/{}/passages", stop.id))
+        .from("/")
+        .form([("trip_feed_id", METROPOLITAN_TRIP), ("network", "metropolitan")])
+        .await
+        .assert_redirect_back();
+
+    let passage = passage_of(&stop, METROPOLITAN_TRIP, PassageOrigin::Manual)
+        .await?
+        .unwrap();
+    assert_eq!(passage.network, Network::Metropolitan);
+    assert_eq!(passage.status, PassageStatus::Passed);
+    assert_eq!(passage.scheduled_at, Some(sao_paulo("2026-12-08T10:45:00").timestamp()));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn passed_now_never_finds_the_trip_of_the_other_network(app: Application) -> laravel::Result<()> {
+    let stop = stop_with_same_number_in_both_networks().await?;
+
+    app.post(format!("/stops/{}/passages", stop.id))
+        .form([("trip_feed_id", SIM_TRIP), ("network", "metropolitan")])
+        .await
+        .assert_not_found();
+
+    assert_eq!(Passage::query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_later_note_on_a_metropolitan_line_ties_to_the_metropolitan_trip_only(
+    app: Application,
+) -> laravel::Result<()> {
+    let stop = stop_with_same_number_in_both_networks().await?;
+
+    app.post("/passages")
+        .json(json!({
+            "stop_id": stop.id,
+            "route_short_name": "670",
+            "network": "metropolitan",
+            "date": "2026-12-08",
+            "time": "10:31",
+            "status": "passed",
+        }))
+        .await
+        .assert_redirect();
+
+    assert!(passage_of(&stop, SIM_TRIP, PassageOrigin::Manual).await?.is_none());
+    let passage = passage_of(&stop, METROPOLITAN_TRIP, PassageOrigin::Manual)
+        .await?
+        .unwrap();
+    assert_eq!(passage.network, Network::Metropolitan);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_later_note_without_a_network_stays_with_the_sim(app: Application) -> laravel::Result<()> {
+    let stop = stop_with_same_number_in_both_networks().await?;
+
+    app.post("/passages")
+        .json(json!({
+            "stop_id": stop.id,
+            "route_short_name": "670",
+            "date": "2026-12-08",
+            "time": "10:44",
+            "status": "passed",
+        }))
+        .await
+        .assert_redirect();
+
+    assert!(
+        passage_of(&stop, METROPOLITAN_TRIP, PassageOrigin::Manual)
+            .await?
+            .is_none()
+    );
+    assert!(passage_of(&stop, SIM_TRIP, PassageOrigin::Manual).await?.is_some());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_later_note_asks_the_metropolitan_source_when_nothing_was_recorded(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::initial_stop).await;
+    app.seed(seeders::metropolitan_link).await;
+    let stop = Stop::query().first().await?.unwrap();
+    let _http = client::fake()
+        .with(
+            "mobilibus.com/api/departures*project_id=625*",
+            departures_625_28455621(),
+        )
+        .prevent_stray_requests();
+    app.travel_to(sao_paulo("2026-12-08T16:51:00"));
+
+    app.post("/passages")
+        .json(json!({
+            "stop_id": stop.id,
+            "route_short_name": "0355",
+            "network": "metropolitan",
+            "date": "2026-12-08",
+            "time": "16:51",
+            "status": "passed",
+        }))
+        .await
+        .assert_redirect();
+
+    let passage = Passage::query().first().await?.unwrap();
+    assert_eq!(passage.network, Network::Metropolitan);
+    assert_eq!(passage.route_short_name, "0355");
+    assert_eq!(passage.origin, PassageOrigin::Manual);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_edit_keeps_the_network_of_the_record(app: Application) -> laravel::Result<()> {
+    let stop = stop_with_same_number_in_both_networks().await?;
+    let passage = create!(Passage::factory() {
+        stop: &stop,
+        network: Network::Metropolitan,
+        trip_feed_id: METROPOLITAN_TRIP,
+        route_short_name: "670",
+        operating_on: date(2026, 12, 8),
+        scheduled_at: Some(sao_paulo("2026-12-08T10:45:00").timestamp()),
+        passed_at: Some(sao_paulo("2026-12-08T10:46:00").timestamp()),
+        origin: PassageOrigin::Manual,
+        status: PassageStatus::Passed,
+    })
+    .await?;
+
+    app.get(format!("/passages/{}/edit", passage.id))
+        .await
+        .assert_inertia()
+        .equals("passage.network", "metropolitan");
+
+    app.put(format!("/passages/{}", passage.id))
+        .json(json!({ "date": "2026-12-08", "time": "10:31", "status": "not_passed" }))
+        .await
+        .assert_redirect();
+
+    let passage = Passage::find(passage.id).await?.unwrap();
+    assert_eq!(passage.network, Network::Metropolitan);
+    assert_eq!(passage.trip_feed_id, METROPOLITAN_TRIP);
+    assert_eq!(passage.status, PassageStatus::NotPassed);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_list_shows_the_network_of_each_record(app: Application) -> laravel::Result<()> {
+    let stop = Stop::factory().create().await?;
+    create!(Passage::factory() {
+        stop: &stop,
+        network: Network::Metropolitan,
+        trip_feed_id: "metro",
+        origin: PassageOrigin::Manual,
+    })
+    .await?;
+
+    app.get("/passages")
+        .await
+        .assert_inertia()
+        .equals("passages.data.0.network", "metropolitan");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_form_offers_the_networks_and_recent_lines_of_the_stop(app: Application) -> laravel::Result<()> {
+    let stop = stop_with_same_number_in_both_networks().await?;
+    app.travel_to(sao_paulo("2026-12-08T10:00:00"));
+
+    app.get("/passages/create")
+        .await
+        .assert_inertia()
+        .component("Passages/Create")
+        .has_count("routes", 2)
+        .equals("routes.1.network", "metropolitan")
+        .equals("routes.1.routeShortName", "670")
+        .equals("routes.1.stopId", stop.id);
 
     Ok(())
 }

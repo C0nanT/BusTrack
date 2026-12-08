@@ -4,11 +4,9 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import Page from '../../components/Page';
 import RowMenu from '../../components/RowMenu';
 import { empty, list, meta, notice, row } from '../../components/styles';
-import { busColors, type DepartureStatus, type TripMap } from '../../types';
+import { busColors, type DepartureStatus, type Network, type TripMap } from '../../types';
 
 const LiveMap = lazy(() => import('../../components/TripMap'));
-
-type Network = 'sim' | 'metropolitan';
 
 interface Arrival {
     network: Network;
@@ -156,8 +154,8 @@ function StopBoard({
     const show = (hiddenRouteId: number) =>
         router.delete(`/stops/${stop.id}/hidden-routes/${hiddenRouteId}`, { preserveScroll: true });
 
-    const passed = (tripFeedId: string) =>
-        router.post(`/stops/${stop.id}/passages`, { trip_feed_id: tripFeedId }, { preserveScroll: true });
+    const passed = (network: Network, tripFeedId: string) =>
+        router.post(`/stops/${stop.id}/passages`, { trip_feed_id: tripFeedId, network }, { preserveScroll: true });
 
     return (
         <section className="flex flex-col gap-2">
@@ -189,7 +187,7 @@ function StopBoard({
                             busColor={colors[arrival.tripFeedId]}
                             onSelect={() => onSelect(arrival.tripFeedId)}
                             onHide={() => hide(arrival.network, arrival.routeShortName)}
-                            onPassed={() => passed(arrival.tripFeedId)}
+                            onPassed={() => passed(arrival.network, arrival.tripFeedId)}
                         />
                     ))}
                 </ol>

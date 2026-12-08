@@ -40,6 +40,8 @@ export function busColors(buses: Bus[]): Record<string, string> {
     return Object.fromEntries(buses.map((bus, index) => [bus.tripFeedId, BUS_PALETTE[index % BUS_PALETTE.length]]));
 }
 
+export type Network = 'sim' | 'metropolitan';
+
 export type PassageStatus = 'passed' | 'not_passed' | 'no_data';
 
 export interface StopForm {

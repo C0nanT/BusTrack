@@ -1,8 +1,10 @@
+use std::collections::BTreeSet;
+
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
-use laravel::time::Timestamp;
 use laravel::time::civil::{Date, Time};
 use laravel::time::tz::TimeZone;
+use laravel::time::{Timestamp, ToSpan};
 use laravel::validation::invalid;
 use serde::Serialize;
 
@@ -10,11 +12,13 @@ use crate::models::{Network, Passage, PassageOrigin, PassageStatus, Prediction, 
 use crate::services::mobilibus::{DepartureStatus, Mobilibus, TIMEZONE};
 
 const PER_PAGE: u64 = 25;
+const ROUTE_SUGGESTION_DAYS: i64 = 7;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ManualPassage {
     id: i64,
+    network: Network,
     stop_name: String,
     route_short_name: String,
     operating_on: Date,
@@ -27,6 +31,7 @@ struct ManualPassage {
 #[serde(rename_all = "camelCase")]
 struct PassageForm {
     id: i64,
+    network: Network,
     stop_name: String,
     route_short_name: String,
     status: PassageStatus,
@@ -39,6 +44,16 @@ struct StopOption {
     id: i64,
     name: String,
     code: String,
+    networks: Vec<Network>,
+}
+
+/// A line seen at a stop, offered as a suggestion when noting a passage.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RouteOption {
+    stop_id: i64,
+    network: Network,
+    route_short_name: String,
 }
 
 #[laravel::input]
@@ -48,6 +63,8 @@ pub struct StorePassage {
     stop_id: i64,
     #[validate(required, max_length(32), label = "linha")]
     route_short_name: String,
+    #[serde(default)]
+    network: Network,
     #[validate(required, label = "data")]
     date: Date,
     #[validate(required, label = "horário")]
@@ -78,6 +95,7 @@ pub async fn index() -> laravel::Result<Page> {
         .await?
         .map(|passage| ManualPassage {
             id: passage.id,
+            network: passage.network,
             stop_name: passage.stop.name.clone(),
             route_short_name: passage.route_short_name,
             operating_on: passage.operating_on,
@@ -90,20 +108,35 @@ pub async fn index() -> laravel::Result<Page> {
 }
 
 pub async fn create() -> laravel::Result<Page> {
-    let stops: Vec<StopOption> = Stop::query()
-        .order_by(Stop::id.asc())
+    let stops = Stop::query().order_by(Stop::id.asc()).get().await?;
+    let today = laravel::now().in_tz(TIMEZONE)?.date();
+
+    let recent = Prediction::query()
+        .filter(Prediction::operating_on.ge(today - ROUTE_SUGGESTION_DAYS.days()))
         .get()
-        .await?
+        .await?;
+    let routes: Vec<RouteOption> = recent
+        .into_iter()
+        .map(|prediction| (prediction.stop_id, prediction.network, prediction.route_short_name))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .map(|(stop_id, network, route_short_name)| RouteOption {
+            stop_id,
+            network,
+            route_short_name,
+        })
+        .collect();
+    let stops: Vec<StopOption> = stops
         .into_iter()
         .map(|stop| StopOption {
+            networks: stop.networks(),
             id: stop.id,
             name: stop.name,
             code: stop.code,
         })
         .collect();
-    let today = laravel::now().in_tz(TIMEZONE)?.date();
 
-    Ok(inertia::render("Passages/Create", props! { stops, today }))
+    Ok(inertia::render("Passages/Create", props! { stops, routes, today }))
 }
 
 /// Ties the note to the line's trip scheduled closest to the given time.
@@ -114,7 +147,7 @@ pub async fn store(mobilibus: Inject<Mobilibus>, Valid(form): Valid<StorePassage
     ensure_settled(form.status)?;
 
     let at = local_instant(form.date, form.time)?;
-    let Some(trip) = closest_trip(&mobilibus, &stop, &form.route_short_name, form.date, at).await? else {
+    let Some(trip) = closest_trip(&mobilibus, &stop, form.network, &form.route_short_name, form.date, at).await? else {
         invalid!(route_short_name => "Essa linha não tem viagem nesse ponto.");
     };
 
@@ -132,6 +165,7 @@ pub async fn edit(passage: Passage) -> laravel::Result<Page> {
 
     let form = PassageForm {
         id: passage.id,
+        network: passage.network,
         stop_name: stop.name,
         route_short_name: passage.route_short_name,
         status: passage.status,
@@ -153,7 +187,16 @@ pub async fn update(
     let stop = Stop::find_or_fail(passage.stop_id).await?;
 
     let at = local_instant(form.date, form.time)?;
-    let Some(trip) = closest_trip(&mobilibus, &stop, &passage.route_short_name, form.date, at).await? else {
+    let Some(trip) = closest_trip(
+        &mobilibus,
+        &stop,
+        passage.network,
+        &passage.route_short_name,
+        form.date,
+        at,
+    )
+    .await?
+    else {
         invalid!(date => "Essa linha não tem viagem nesse dia.");
     };
 
@@ -211,12 +254,14 @@ struct Candidate {
 async fn closest_trip(
     mobilibus: &Mobilibus,
     stop: &Stop,
+    network: Network,
     route_short_name: &str,
     date: Date,
     at: Timestamp,
 ) -> laravel::Result<Option<TripRef>> {
     let recorded = Prediction::query()
         .filter(Prediction::stop_id.eq(stop.id))
+        .filter(Prediction::network.eq(network))
         .filter(Prediction::route_short_name.eq(route_short_name))
         .filter(Prediction::operating_on.eq(date))
         .filter(Prediction::scheduled_at.is_not_null())
@@ -247,7 +292,7 @@ async fn closest_trip(
     }
 
     let candidates = mobilibus
-        .departures(stop, Network::Sim, Trigger::Adhoc)
+        .departures(stop, network, Trigger::Adhoc)
         .await?
         .into_iter()
         .filter(|departure| departure.route_short_name == route_short_name)
