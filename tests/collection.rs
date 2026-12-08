@@ -73,6 +73,32 @@ async fn collects_on_a_weekday_inside_the_window(app: Application) -> laravel::R
 }
 
 #[laravel::test]
+async fn an_assigned_bus_is_recorded_as_not_live_with_its_vehicle(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::initial_stop).await;
+    let _http = client::fake()
+        .with("mobilibus.com/api/departures*", departures_920652())
+        .prevent_stray_requests();
+    app.travel_to(sao_paulo(&format!("{TUESDAY}T11:05:00")));
+
+    collect_departures().await?;
+
+    let assigned = Prediction::query()
+        .filter(Prediction::trip_feed_id.eq("3172899S700449P094300"))
+        .first()
+        .await?
+        .unwrap();
+    assert!(!assigned.live);
+    assert_eq!(assigned.vehicle_id.as_deref(), Some("4416"));
+    assert_eq!(assigned.vehicle_stop_sequence, Some(-1));
+    assert_eq!(
+        assigned.scheduled_at,
+        Some(sao_paulo(&format!("{TUESDAY}T10:05:14")).timestamp())
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn does_not_collect_on_saturday(app: Application) -> laravel::Result<()> {
     app.seed(seeders::initial_stop).await;
     let http = fake_source();

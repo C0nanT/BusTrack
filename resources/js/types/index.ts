@@ -6,10 +6,12 @@ export interface Paginated<T> {
     last_page: number;
 }
 
+export type DepartureStatus = 'live' | 'assigned' | 'scheduled';
+
 export interface TripMap {
     tripFeedId: string;
     color: string;
-    live: boolean;
+    status: DepartureStatus;
     failed: boolean;
     path: [number, number][];
     stop: { lat: number; lng: number } | null;

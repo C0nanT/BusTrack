@@ -34,13 +34,13 @@ async fn the_home_page_lists_the_next_hour_of_arrivals_in_order(app: Application
                         .equals("routeShortName", "670")
                         .equals("routeLongName", "Monte Cristo")
                         .equals("minutes", 3)
-                        .equals("live", true)
+                        .equals("status", "live")
                         .etc()
                 })
                 .equals("arrivals.1.minutes", 30)
-                .equals("arrivals.1.live", true)
+                .equals("arrivals.1.status", "assigned")
                 .equals("arrivals.2.minutes", 52)
-                .equals("arrivals.2.live", false)
+                .equals("arrivals.2.status", "scheduled")
                 .etc()
         })
         .has("stops.0.updatedAt");
@@ -63,7 +63,7 @@ async fn at_least_three_arrivals_are_listed_when_the_next_hour_is_empty(app: App
         .equals("stops.0.arrivals.1.routeShortName", "672")
         .equals("stops.0.arrivals.1.minutes", 279)
         .equals("stops.0.arrivals.2.routeShortName", "760")
-        .equals("stops.0.arrivals.2.live", false);
+        .equals("stops.0.arrivals.2.status", "scheduled");
 }
 
 #[laravel::test]

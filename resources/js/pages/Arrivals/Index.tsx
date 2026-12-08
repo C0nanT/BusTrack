@@ -2,7 +2,7 @@ import { Head, router, usePoll } from '@inertiajs/react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 
 import NavLink from '../../components/NavLink';
-import type { TripMap } from '../../types';
+import type { DepartureStatus, TripMap } from '../../types';
 
 const LiveMap = lazy(() => import('../../components/TripMap'));
 
@@ -12,7 +12,7 @@ interface Arrival {
     routeLongName: string;
     expectedAt: string;
     minutes: number;
-    live: boolean;
+    status: DepartureStatus;
 }
 
 interface HiddenLine {
@@ -78,6 +78,18 @@ export default function Index({ stops, map }: Props) {
     );
 }
 
+const mapNotices: Record<DepartureStatus, string> = {
+    live: 'posição do ônibus indisponível',
+    assigned: 'ônibus ainda não iniciou esta viagem',
+    scheduled: 'sem posição: horário de tabela',
+};
+
+const statusLabels: Record<DepartureStatus, string> = {
+    live: 'ao vivo',
+    assigned: 'ônibus definido',
+    scheduled: 'horário de tabela',
+};
+
 function MapPanel({ map }: { map: TripMap }) {
     const [mounted, setMounted] = useState(false);
 
@@ -101,11 +113,7 @@ function MapPanel({ map }: { map: TripMap }) {
                     </Suspense>
                 )}
             </div>
-            {map.bus === null && (
-                <p className="text-sm text-zinc-500">
-                    {map.live ? 'posição do ônibus indisponível' : 'sem posição: horário de tabela'}
-                </p>
-            )}
+            {map.bus === null && <p className="text-sm text-zinc-500">{mapNotices[map.status]}</p>}
         </div>
     );
 }
@@ -196,6 +204,7 @@ const tones = {
         minutes: 'text-4xl font-bold',
         action: 'text-emerald-50',
         live: 'bg-white text-emerald-700',
+        assigned: 'bg-emerald-700 text-emerald-100 ring-1 ring-emerald-200',
         table: 'bg-emerald-700 text-white',
     },
     regular: {
@@ -205,6 +214,7 @@ const tones = {
         minutes: 'text-xl font-semibold',
         action: 'text-zinc-500',
         live: 'bg-emerald-100 text-emerald-800',
+        assigned: 'border border-zinc-300 bg-white text-zinc-500',
         table: 'bg-zinc-100 text-zinc-600',
     },
 };
@@ -225,6 +235,11 @@ function ArrivalCard({
     onPassed: () => void;
 }) {
     const tone = tones[highlighted ? 'highlighted' : 'regular'];
+    const statusTone: Record<DepartureStatus, string> = {
+        live: tone.live,
+        assigned: tone.assigned,
+        scheduled: tone.table,
+    };
     const actions = [
         { label: 'Esconder linha', onClick: onHide },
         { label: 'Passou agora', onClick: onPassed },
@@ -251,9 +266,9 @@ function ArrivalCard({
             <div className="flex shrink-0 flex-col items-end">
                 <p className={tone.minutes}>{arrival.minutes} min</p>
                 <span
-                    className={`rounded-full px-2 py-0.5 text-sm font-medium ${arrival.live ? tone.live : tone.table}`}
+                    className={`rounded-full px-2 py-0.5 text-sm ${arrival.status === 'live' ? 'font-medium' : 'font-normal'} ${statusTone[arrival.status]}`}
                 >
-                    {arrival.live ? 'ao vivo' : 'horário de tabela'}
+                    {statusLabels[arrival.status]}
                 </span>
                 {actions.map(({ label, onClick }) => (
                     <button

@@ -46,10 +46,12 @@ export default function TripMap({ map }: { map: TripMapData }) {
     return (
         <MapContainer center={[-27.59, -48.55]} zoom={13} className="h-full w-full">
             <TileLayer
-                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+                url="https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png"
+                subdomains="abcd"
+                maxZoom={20}
             />
-            {map.path.length > 0 && <Polyline positions={map.path} pathOptions={{ color, weight: 5 }} />}
+            {map.path.length > 0 && <Polyline positions={map.path} pathOptions={{ color, weight: 6 }} />}
             {map.stop && (
                 <CircleMarker
                     center={[map.stop.lat, map.stop.lng]}

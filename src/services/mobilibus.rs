@@ -54,6 +54,29 @@ pub struct Departure {
     pub operating_on: Date,
 }
 
+/// The `stopSequence` of a vehicle that was assigned to a trip but has not started it.
+const NOT_STARTED: i32 = -1;
+
+/// How much the source knows about a departure's bus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DepartureStatus {
+    Live,
+    /// A vehicle was assigned but has not started the trip, so it has no position yet.
+    Assigned,
+    Scheduled,
+}
+
+impl Departure {
+    pub fn status(&self) -> DepartureStatus {
+        match (self.live, self.vehicle_id.is_some()) {
+            (true, _) => DepartureStatus::Live,
+            (false, true) => DepartureStatus::Assigned,
+            (false, false) => DepartureStatus::Scheduled,
+        }
+    }
+}
+
 /// The route, stops and buses of one trip, as the source describes them.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TripDetails {
@@ -355,7 +378,8 @@ fn departures_from(board: Board) -> laravel::Result<Vec<Departure>> {
                 route_long_name: trip.long_name.clone(),
                 headsign: trip.headsign.clone(),
                 expected_at: date.to_datetime(departure.time).in_tz(TIMEZONE)?.timestamp(),
-                live: departure.vehicle_id.is_some() || departure.gps_time.is_some(),
+                live: (departure.vehicle_id.is_some() || departure.gps_time.is_some())
+                    && departure.stop_sequence != Some(NOT_STARTED),
                 vehicle_id: departure.vehicle_id,
                 gps_at: match departure.gps_time {
                     Some(time) => Some(last_fix_at(&now, time)?),
