@@ -2,6 +2,7 @@ import { Head, router } from '@inertiajs/react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 
 import type { WeekRoute } from '../../components/delays/WeeklyChart';
+import LiveReliability, { type LiveReliabilityData } from '../../components/delays/LiveReliability';
 import SlotsTable, { type Slot } from '../../components/delays/SlotsTable';
 import NavLink from '../../components/NavLink';
 
@@ -34,6 +35,7 @@ interface Props {
     filters: Filters;
     summary: RouteSummary[];
     weekly: WeekRoute[];
+    liveReliability: LiveReliabilityData;
     slots: Slot[];
 }
 
@@ -55,7 +57,7 @@ function percent(value: number | null) {
     return value === null ? '-' : `${percentFormat.format(value)}%`;
 }
 
-export default function Index({ stops, routes, filters, summary, slots, weekly }: Props) {
+export default function Index({ stops, routes, filters, summary, liveReliability, slots, weekly }: Props) {
     const [mounted, setMounted] = useState(false);
     useEffect(() => setMounted(true), []);
 
@@ -151,6 +153,8 @@ export default function Index({ stops, routes, filters, summary, slots, weekly }
                         <WeeklyChart weekly={weekly} routes={routes} />
                     </Suspense>
                 )}
+
+                <LiveReliability reliability={liveReliability} />
             </main>
         </>
     );

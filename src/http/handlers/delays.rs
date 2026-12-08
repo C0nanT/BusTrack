@@ -1,3 +1,4 @@
+mod reliability;
 mod slots;
 mod summary;
 mod trips;
@@ -68,17 +69,22 @@ pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
     routes.dedup();
     trips.retain(|trip| route.as_ref().is_none_or(|route| *route == trip.route));
 
+    let live_reliability = match stop {
+        Some(stop) => reliability::of_live(stop, from, to, &trips).await?,
+        None => reliability::LiveReliability::default(),
+    };
     let filters = AppliedFilters { stop, route, from, to };
 
     Ok(inertia::render(
         "Delays/Index",
         props! {
-        stops,
-        routes,
-        filters,
-        summary => summary::by_route(&trips),
-                weekly => weekly::by_week(&trips),
-                slots => slots::by_route_and_slot(&trips),
-            },
+            stops,
+            routes,
+            filters,
+            summary => summary::by_route(&trips),
+            weekly => weekly::by_week(&trips),
+            live_reliability,
+            slots => slots::by_route_and_slot(&trips),
+        },
     ))
 }
