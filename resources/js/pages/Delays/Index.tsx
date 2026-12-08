@@ -1,6 +1,7 @@
 import { Head, router } from '@inertiajs/react';
 
 import LiveReliability, { type LiveReliabilityData } from '../../components/delays/LiveReliability';
+import SlotsTable, { type Slot } from '../../components/delays/SlotsTable';
 import NavLink from '../../components/NavLink';
 
 interface RouteSummary {
@@ -8,6 +9,10 @@ interface RouteSummary {
     tripsWithDelay: number;
     meanMinutes: number | null;
     medianMinutes: number | null;
+    earlyPercent: number | null;
+    onTimePercent: number | null;
+    latePercent: number | null;
+    fewData: boolean;
     notPassed: number;
     noData: number;
     withoutTimetable: number;
@@ -26,6 +31,7 @@ interface Props {
     filters: Filters;
     summary: RouteSummary[];
     liveReliability: LiveReliabilityData;
+    slots: Slot[];
 }
 
 const fieldClass = 'min-h-11 w-full min-w-0 rounded border border-zinc-300 bg-white px-3 text-base';
@@ -40,7 +46,13 @@ function minutes(value: number | null) {
     return value === null ? '-' : minutesFormat.format(value);
 }
 
-export default function Index({ stops, routes, filters, summary, liveReliability }: Props) {
+const percentFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+
+function percent(value: number | null) {
+    return value === null ? '-' : `${percentFormat.format(value)}%`;
+}
+
+export default function Index({ stops, routes, filters, summary, liveReliability, slots }: Props) {
     function filter(changes: Partial<Filters>) {
         const next = { ...filters, ...changes };
 
@@ -127,6 +139,7 @@ export default function Index({ stops, routes, filters, summary, liveReliability
                 ) : (
                     <SummaryTable summary={summary} />
                 )}
+                {slots.length > 0 && <SlotsTable slots={slots} />}
 
                 <LiveReliability reliability={liveReliability} />
             </main>
@@ -145,6 +158,9 @@ function SummaryTable({ summary }: { summary: RouteSummary[] }) {
                         <th className="px-3 py-2 text-right font-medium">Viagens</th>
                         <th className="px-3 py-2 text-right font-medium">Média</th>
                         <th className="px-3 py-2 text-right font-medium">Mediana</th>
+                        <th className="px-3 py-2 text-right font-medium">Adiant.</th>
+                        <th className="px-3 py-2 text-right font-medium">No horário</th>
+                        <th className="px-3 py-2 text-right font-medium">Atras.</th>
                         <th className="px-3 py-2 text-right font-medium">Não passou</th>
                         <th className="px-3 py-2 text-right font-medium">Sem dados</th>
                         <th className="px-3 py-2 text-right font-medium">Sem tabela</th>
@@ -154,9 +170,19 @@ function SummaryTable({ summary }: { summary: RouteSummary[] }) {
                     {summary.map((row) => (
                         <tr key={row.route} className="border-b border-zinc-100 last:border-0">
                             <th className="px-3 py-2 text-left font-semibold">{row.route}</th>
-                            <td className="px-3 py-2 text-right tabular-nums">{row.tripsWithDelay}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">
+                                {row.tripsWithDelay}
+                                {row.fewData && (
+                                    <span className="ml-1 rounded bg-amber-100 px-1 text-xs text-amber-800">
+                                        poucos dados
+                                    </span>
+                                )}
+                            </td>
                             <td className="px-3 py-2 text-right tabular-nums">{minutes(row.meanMinutes)}</td>
                             <td className="px-3 py-2 text-right tabular-nums">{minutes(row.medianMinutes)}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{percent(row.earlyPercent)}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{percent(row.onTimePercent)}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{percent(row.latePercent)}</td>
                             <td className="px-3 py-2 text-right tabular-nums">{row.notPassed}</td>
                             <td className="px-3 py-2 text-right tabular-nums">{row.noData}</td>
                             <td className="px-3 py-2 text-right tabular-nums">{row.withoutTimetable}</td>
