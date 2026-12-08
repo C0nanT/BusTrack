@@ -32,7 +32,7 @@ async fn the_requested_trip_brings_its_route_stop_and_bus(app: Application) {
         .with("mobilibus.com/api/trip-details*", trip_details_with_live_bus());
     app.travel_to(monday("09:35:06"));
 
-    app.get(&format!("/?trip={LIVE_TRIP}"))
+    app.get(format!("/?trip={LIVE_TRIP}"))
         .await
         .assert_inertia()
         .equals("map.tripFeedId", LIVE_TRIP)
@@ -57,7 +57,7 @@ async fn a_trip_whose_vehicle_is_not_in_the_details_has_no_bus(app: Application)
         .with("mobilibus.com/api/trip-details*", trip_details_with_live_bus());
     app.travel_to(monday("09:35:06"));
 
-    app.get(&format!("/?trip={LATER_LIVE_TRIP}"))
+    app.get(format!("/?trip={LATER_LIVE_TRIP}"))
         .await
         .assert_inertia()
         .equals("map.tripFeedId", LATER_LIVE_TRIP)
@@ -73,7 +73,7 @@ async fn a_scheduled_trip_has_no_bus(app: Application) {
         .with("mobilibus.com/api/trip-details*", trip_details_with_live_bus());
     app.travel_to(monday("09:35:06"));
 
-    app.get(&format!("/?trip={SCHEDULED_TRIP}"))
+    app.get(format!("/?trip={SCHEDULED_TRIP}"))
         .await
         .assert_inertia()
         .equals("map.tripFeedId", SCHEDULED_TRIP)
