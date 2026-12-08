@@ -1,13 +1,15 @@
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 
-use crate::models::{Passage, PassageStatus, Prediction, Stop, TripRef};
+use crate::models::{Network, Passage, PassageStatus, Prediction, Stop, TripRef};
 
 #[laravel::input]
 #[validate(anyone)]
 pub struct StorePassage {
     #[validate(required, max_length(255), label = "viagem")]
     trip_feed_id: String,
+    #[serde(default)]
+    network: Network,
 }
 
 /// "Passou agora": the bus of this trip went by the stop right now.
@@ -15,6 +17,7 @@ pub async fn store(stop: Stop, Valid(form): Valid<StorePassage>) -> laravel::Res
     let of_trip = || {
         Prediction::query()
             .filter(Prediction::stop_id.eq(stop.id))
+            .filter(Prediction::network.eq(form.network))
             .filter(Prediction::trip_feed_id.eq(form.trip_feed_id.as_str()))
             .filter(Prediction::operating_on.is_not_null())
             .order_by(Prediction::observed_at.desc())

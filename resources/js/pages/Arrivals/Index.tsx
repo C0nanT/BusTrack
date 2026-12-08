@@ -4,11 +4,9 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import Page from '../../components/Page';
 import RowMenu from '../../components/RowMenu';
 import { empty, list, meta, notice, row } from '../../components/styles';
-import { busColors, type DepartureStatus, type TripMap } from '../../types';
+import { busColors, type DepartureStatus, type Network, type TripMap } from '../../types';
 
 const LiveMap = lazy(() => import('../../components/TripMap'));
-
-type Network = 'sim' | 'metropolitan';
 
 interface Arrival {
     network: Network;
@@ -22,6 +20,7 @@ interface Arrival {
 
 interface HiddenLine {
     id: number;
+    network: Network;
     routeShortName: string;
 }
 
@@ -145,14 +144,18 @@ function StopBoard({
     colors: Record<string, string>;
     onSelect: (tripFeedId: string) => void;
 }) {
-    const hide = (routeShortName: string) =>
-        router.post(`/stops/${stop.id}/hidden-routes`, { route_short_name: routeShortName }, { preserveScroll: true });
+    const hide = (network: Network, routeShortName: string) =>
+        router.post(
+            `/stops/${stop.id}/hidden-routes`,
+            { network, route_short_name: routeShortName },
+            { preserveScroll: true },
+        );
 
     const show = (hiddenRouteId: number) =>
         router.delete(`/stops/${stop.id}/hidden-routes/${hiddenRouteId}`, { preserveScroll: true });
 
-    const passed = (tripFeedId: string) =>
-        router.post(`/stops/${stop.id}/passages`, { trip_feed_id: tripFeedId }, { preserveScroll: true });
+    const passed = (network: Network, tripFeedId: string) =>
+        router.post(`/stops/${stop.id}/passages`, { trip_feed_id: tripFeedId, network }, { preserveScroll: true });
 
     return (
         <section className="flex flex-col gap-2">
@@ -183,8 +186,8 @@ function StopBoard({
                             selected={arrival.tripFeedId === selected}
                             busColor={colors[arrival.tripFeedId]}
                             onSelect={() => onSelect(arrival.tripFeedId)}
-                            onHide={() => hide(arrival.routeShortName)}
-                            onPassed={() => passed(arrival.tripFeedId)}
+                            onHide={() => hide(arrival.network, arrival.routeShortName)}
+                            onPassed={() => passed(arrival.network, arrival.tripFeedId)}
                         />
                     ))}
                 </ol>
@@ -198,9 +201,12 @@ function StopBoard({
                             key={route.id}
                             type="button"
                             onClick={() => show(route.id)}
-                            aria-label={`Mostrar linha ${route.routeShortName}`}
+                            aria-label={`Mostrar linha ${route.routeShortName}${route.network === 'metropolitan' ? ' metropolitana' : ''}`}
                             className="min-h-9 rounded-full border border-zinc-200 bg-white px-3 text-sm text-zinc-600 hover:border-zinc-400"
                         >
+                            {route.network === 'metropolitan' && (
+                                <span className="mr-1 text-xs text-zinc-500">metropolitana</span>
+                            )}
                             {route.routeShortName} ↺
                         </button>
                     ))}

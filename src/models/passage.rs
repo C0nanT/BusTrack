@@ -52,6 +52,9 @@ const NO_DATA_AFTER_MINUTES: i64 = 30;
 /// Far enough back to settle trips left open at the end of Friday's window on Monday.
 const LOOKBACK_DAYS: i64 = 4;
 
+/// A trip within its network: the feed id only identifies it there.
+type TripKey<'a> = (Network, &'a str, Date);
+
 /// What the observations of one trip prove. Detection is never sure a bus did not pass,
 /// so there is deliberately no verdict for `NotPassed`.
 #[derive(Debug, PartialEq)]
@@ -78,7 +81,7 @@ impl Passage {
         status: PassageStatus,
         passed_at: Option<Timestamp>,
     ) -> laravel::Result<Passage> {
-        let of_trip = || Passage::of_trip(stop, &trip.trip_feed_id, trip.operating_on);
+        let of_trip = || Passage::of_trip(stop, trip.network, &trip.trip_feed_id, trip.operating_on);
         Passage::query()
             .filter(of_trip())
             .filter(Passage::origin.eq(PassageOrigin::Gps))
@@ -112,8 +115,11 @@ impl Passage {
         }
     }
 
-    pub fn of_trip(stop: &Stop, trip_feed_id: &str, operating_on: Date) -> Condition {
-        Passage::stop_id.eq(stop.id) & Passage::trip_feed_id.eq(trip_feed_id) & Passage::operating_on.eq(operating_on)
+    pub fn of_trip(stop: &Stop, network: Network, trip_feed_id: &str, operating_on: Date) -> Condition {
+        Passage::stop_id.eq(stop.id)
+            & Passage::network.eq(network)
+            & Passage::trip_feed_id.eq(trip_feed_id)
+            & Passage::operating_on.eq(operating_on)
     }
 
     /// Settles the stop's trips from the predictions recorded so far. Trips the GPS already saw pass are left out.
@@ -122,13 +128,13 @@ impl Passage {
         let since = now.minus(LOOKBACK_DAYS.days());
         let passed = db::table("passages")
             .filter(col("passages.stop_id").eq(col("predictions.stop_id")))
+            .filter(col("passages.network").eq(col("predictions.network")))
             .filter(col("passages.trip_feed_id").eq(col("predictions.trip_feed_id")))
             .filter(col("passages.operating_on").eq(col("predictions.operating_on")))
             .filter(col("passages.origin").eq(PassageOrigin::Gps))
             .filter(col("passages.status").eq(PassageStatus::Passed));
         let predictions = Prediction::query()
             .filter(Prediction::stop_id.eq(stop.id))
-            .filter(Prediction::network.eq(Network::Sim))
             .filter(Prediction::observed_at.ge(since.timestamp()))
             .filter(Prediction::operating_on.is_not_null())
             .filter(!db::exists(passed))
@@ -141,21 +147,24 @@ impl Passage {
             .filter(Passage::operating_on.ge(since.date().yesterday()?))
             .get()
             .await?;
-        let latest = SourceRequest::latest_success_for(stop, Network::Sim).await?;
+        let mut latest = HashMap::new();
+        for network in stop.networks() {
+            latest.insert(network, SourceRequest::latest_success_for(stop, network).await?);
+        }
 
-        let mut trips: BTreeMap<(&str, Date), Vec<&Prediction>> = BTreeMap::new();
+        let mut trips: BTreeMap<TripKey, Vec<&Prediction>> = BTreeMap::new();
         for prediction in &predictions {
             if let Some(operating_on) = prediction.operating_on {
                 trips
-                    .entry((prediction.trip_feed_id.as_str(), operating_on))
+                    .entry((prediction.network, prediction.trip_feed_id.as_str(), operating_on))
                     .or_default()
                     .push(prediction);
             }
         }
-        let mut recorded: HashMap<(&str, Date), Vec<&Passage>> = HashMap::new();
+        let mut recorded: HashMap<TripKey, Vec<&Passage>> = HashMap::new();
         for passage in &passages {
             recorded
-                .entry((passage.trip_feed_id.as_str(), passage.operating_on))
+                .entry((passage.network, passage.trip_feed_id.as_str(), passage.operating_on))
                 .or_default()
                 .push(passage);
         }
@@ -164,7 +173,11 @@ impl Passage {
             let recorded = recorded.get(&trip).map(Vec::as_slice).unwrap_or_default();
             let detected = recorded.iter().find(|passage| passage.origin == PassageOrigin::Gps);
 
-            match verdict(&observations, latest.as_ref(), now.timestamp()) {
+            match verdict(
+                &observations,
+                latest.get(&trip.0).and_then(Option::as_ref),
+                now.timestamp(),
+            ) {
                 Some(Verdict::Passed(passed_at)) => match detected {
                     Some(&passage) => {
                         let mut passage = passage.clone();
@@ -189,14 +202,14 @@ impl Passage {
 
 async fn record_gps(
     stop: &Stop,
-    (trip_feed_id, operating_on): (&str, Date),
+    (network, trip_feed_id, operating_on): TripKey<'_>,
     observations: &[&Prediction],
     status: PassageStatus,
     passed_at: Option<Timestamp>,
 ) -> laravel::Result<()> {
     create!(Passage {
         stop: stop,
-        network: observations[0].network,
+        network,
         trip_feed_id,
         route_short_name: observations[0].route_short_name.as_str(),
         operating_on,

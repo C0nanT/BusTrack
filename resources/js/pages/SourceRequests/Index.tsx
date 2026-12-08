@@ -9,6 +9,7 @@ interface Row {
     id: number;
     startedAt: string;
     stopName: string | null;
+    network: 'sim' | 'metropolitan';
     endpoint: string;
     outcome: 'success' | 'failure';
     failureReason: 'timeout' | 'http' | 'unexpected_format' | 'connection' | null;
@@ -21,7 +22,12 @@ interface Row {
 interface Props {
     requests: Paginated<Row>;
     stops: { id: number; name: string }[];
-    filters: { day: string | null; stop: number | null; only_failures: boolean };
+    filters: {
+        day: string | null;
+        stop: number | null;
+        network: 'sim' | 'metropolitan' | null;
+        only_failures: boolean;
+    };
 }
 
 const reasons: Record<NonNullable<Row['failureReason']>, string> = {
@@ -49,6 +55,7 @@ export default function Index({ requests, stops, filters }: Props) {
             {
                 day: next.day || undefined,
                 stop: next.stop || undefined,
+                network: next.network || undefined,
                 only_failures: next.only_failures ? 1 : undefined,
             },
             { preserveState: true, replace: true },
@@ -84,6 +91,18 @@ export default function Index({ requests, stops, filters }: Props) {
                         </select>
                     </label>
                 </div>
+                <label className={label}>
+                    Rede
+                    <select
+                        value={filters.network ?? ''}
+                        onChange={(e) => filter({ network: (e.target.value || null) as Props['filters']['network'] })}
+                        className={field}
+                    >
+                        <option value="">Todas</option>
+                        <option value="sim">SIM</option>
+                        <option value="metropolitan">Metropolitana</option>
+                    </select>
+                </label>
                 <label className="flex min-h-11 items-center gap-3 text-sm">
                     <input
                         type="checkbox"
@@ -144,6 +163,7 @@ function RequestRow({ request }: { request: Row }) {
             )}
             <p className={meta}>
                 {timeFormat.format(new Date(request.startedAt))} · {request.durationMs} ms ·{' '}
+                {request.network === 'metropolitan' ? 'metropolitana' : 'SIM'} ·{' '}
                 {request.trigger === 'automatic' ? 'automática' : 'avulsa'}
                 {request.tripsCount !== null && ` · ${request.tripsCount} viagens`}
             </p>

@@ -4,7 +4,7 @@ use laravel::time::civil::Date;
 use laravel::time::{Dates, Timestamp, ToSpan};
 use serde::Serialize;
 
-use crate::models::{FailureReason, Outcome, SourceRequest, Stop, Trigger};
+use crate::models::{FailureReason, Network, Outcome, SourceRequest, Stop, Trigger};
 use crate::services::mobilibus::TIMEZONE;
 
 const PER_PAGE: u64 = 25;
@@ -14,6 +14,7 @@ const PER_PAGE: u64 = 25;
 pub struct Filters {
     day: Option<Date>,
     stop: Option<i64>,
+    network: Option<Network>,
     #[default]
     only_failures: bool,
 }
@@ -25,6 +26,7 @@ struct SourceRequestRow {
     started_at: Timestamp,
     /// Empty for lookups made while registering a stop.
     stop_name: Option<String>,
+    network: Network,
     endpoint: String,
     outcome: Outcome,
     failure_reason: Option<FailureReason>,
@@ -53,6 +55,7 @@ pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
     let requests = SourceRequest::query()
         .with(SourceRequest::stop)
         .filter(filters.stop.map(|stop| SourceRequest::stop_id.eq(stop)))
+        .filter(filters.network.map(|network| SourceRequest::network.eq(network)))
         .filter(day.map(|(start, _)| SourceRequest::started_at.ge(start)))
         .filter(day.map(|(_, end)| SourceRequest::started_at.lt(end)))
         .filter(
@@ -69,6 +72,7 @@ pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
             id: request.id,
             started_at: request.started_at,
             stop_name: request.stop.as_ref().map(|stop| stop.name.clone()),
+            network: request.network,
             endpoint: request.endpoint,
             outcome: request.outcome,
             failure_reason: request.failure_reason,

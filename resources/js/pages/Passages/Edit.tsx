@@ -3,11 +3,12 @@ import { Form, Link } from '@inertiajs/react';
 import { FieldError } from '../../components/StopFields';
 import Page from '../../components/Page';
 import { card, field, label, meta, primaryButton, secondaryLink } from '../../components/styles';
-import type { PassageStatus } from '../../types';
+import type { Network, PassageStatus } from '../../types';
 
 interface Props {
     passage: {
         id: number;
+        network: Network;
         stopName: string;
         routeShortName: string;
         status: PassageStatus;
@@ -25,7 +26,10 @@ export default function Edit({ passage }: Props) {
                         <div className={`flex flex-col gap-4 p-4 ${card}`}>
                             <div className="flex items-baseline gap-3">
                                 <span className="text-2xl font-bold">{passage.routeShortName}</span>
-                                <span className={`truncate ${meta}`}>{passage.stopName}</span>
+                                <span className={`truncate ${meta}`}>
+                                    {passage.network === 'metropolitan' && 'metropolitana · '}
+                                    {passage.stopName}
+                                </span>
                             </div>
 
                             <div className="grid grid-cols-2 gap-3">
