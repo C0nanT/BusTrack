@@ -11,6 +11,8 @@ pub fn routes(route: &mut Router) {
     resource!(stops);
     resource!(stops::hidden_routes::{store, destroy});
     resource!(stops::passages::{store});
+    route.get("/stops/metropolitan/suggestions", stops::metropolitan_stops::index);
+    route.get("/stops/metropolitan/{id}/lines", stops::metropolitan_stops::show);
     route.get("/stops/tiles/{column}/{row}", stops::tiles::show);
     resource!(passages);
 

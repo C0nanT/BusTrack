@@ -16,6 +16,9 @@ pub struct Stop {
     pub name: String,
     pub address: String,
     pub destination: String,
+    /// Empty for stops registered before the position was kept.
+    pub lat: Option<f64>,
+    pub lng: Option<f64>,
     /// The metropolitan stop at the same place; without it the stop is SIM only.
     pub metropolitan_stop_id: Option<i64>,
     /// Most metropolitan stops have no public code.

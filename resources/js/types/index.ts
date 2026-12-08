@@ -52,4 +52,11 @@ export interface StopForm {
     destination: string;
     /** Automatic collection runs until then; null before the first visit to the arrivals page. */
     collectingUntil: string | null;
+    /** Null for stops registered before the position was kept, until their first edit. */
+    lat: number | null;
+    lng: number | null;
+    metropolitanStopId: number | null;
+    metropolitanCode: string | null;
+    metropolitanName: string | null;
+    metropolitanDestination: string | null;
 }
