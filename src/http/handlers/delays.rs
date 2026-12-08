@@ -1,37 +1,17 @@
+mod filters;
 mod reliability;
 mod slots;
+mod stats;
 mod summary;
 mod trips;
 mod weekly;
 
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
-use laravel::time::ToSpan;
-use laravel::time::civil::Date;
 use serde::Serialize;
 
 use crate::models::Stop;
-use crate::services::mobilibus::TIMEZONE;
-
-/// The period ends today and starts this many days earlier: four whole weeks.
-const DEFAULT_PERIOD_DAYS: i32 = 27;
-
-#[laravel::query]
-pub struct Filters {
-    stop: Option<i64>,
-    route: Option<String>,
-    from: Option<Date>,
-    to: Option<Date>,
-}
-
-/// The filters in force once the defaults are filled in.
-#[derive(Serialize)]
-struct AppliedFilters {
-    stop: Option<i64>,
-    route: Option<String>,
-    from: Date,
-    to: Date,
-}
+use filters::Filters;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -41,14 +21,6 @@ struct StopOption {
 }
 
 pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
-    let today = laravel::now().in_tz(TIMEZONE)?.date();
-    let to = filters.to.unwrap_or(today);
-    let from = match filters.from {
-        Some(from) => from,
-        None => today.checked_sub(DEFAULT_PERIOD_DAYS.days())?,
-    };
-    let route = filters.route.filter(|route| !route.is_empty());
-
     let stops: Vec<StopOption> = Stop::query()
         .order_by(Stop::id.asc())
         .get()
@@ -59,21 +31,21 @@ pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
             name: stop.name,
         })
         .collect();
-    let stop = filters.stop.or_else(|| stops.first().map(|stop| stop.id));
+    let stop_ids: Vec<i64> = stops.iter().map(|stop| stop.id).collect();
+    let filters = filters.apply(&stop_ids)?;
 
-    let mut trips = match stop {
-        Some(stop) => trips::load(stop, from, to).await?,
+    let mut trips = match filters.stop {
+        Some(stop) => trips::load(stop, filters.from, filters.to).await?,
         None => Vec::new(),
     };
     let mut routes: Vec<String> = trips.iter().map(|trip| trip.route.clone()).collect();
     routes.dedup();
-    trips.retain(|trip| route.as_ref().is_none_or(|route| *route == trip.route));
+    trips.retain(|trip| filters.route.as_ref().is_none_or(|route| *route == trip.route));
 
-    let live_reliability = match stop {
-        Some(stop) => reliability::of_live(stop, from, to, &trips).await?,
+    let live_reliability = match filters.stop {
+        Some(stop) => reliability::of_live(stop, filters.from, filters.to, &trips).await?,
         None => reliability::LiveReliability::default(),
     };
-    let filters = AppliedFilters { stop, route, from, to };
 
     Ok(inertia::render(
         "Delays/Index",

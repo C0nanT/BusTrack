@@ -2,25 +2,17 @@ import { Head, router } from '@inertiajs/react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 
 import type { WeekRoute } from '../../components/delays/WeeklyChart';
+import { FiguresCells, FiguresHeaders, type Figures } from '../../components/delays/Figures';
 import LiveReliability, { type LiveReliabilityData } from '../../components/delays/LiveReliability';
 import SlotsTable, { type Slot } from '../../components/delays/SlotsTable';
 import NavLink from '../../components/NavLink';
 
 const WeeklyChart = lazy(() => import('../../components/delays/WeeklyChart'));
 
-interface RouteSummary {
+type RouteSummary = Figures & {
     route: string;
-    tripsWithDelay: number;
-    meanMinutes: number | null;
-    medianMinutes: number | null;
-    earlyPercent: number | null;
-    onTimePercent: number | null;
-    latePercent: number | null;
-    fewData: boolean;
-    notPassed: number;
-    noData: number;
     withoutTimetable: number;
-}
+};
 
 interface Filters {
     stop: number | null;
@@ -40,22 +32,6 @@ interface Props {
 }
 
 const fieldClass = 'min-h-11 w-full min-w-0 rounded border border-zinc-300 bg-white px-3 text-base';
-
-const minutesFormat = new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-    signDisplay: 'exceptZero',
-});
-
-function minutes(value: number | null) {
-    return value === null ? '-' : minutesFormat.format(value);
-}
-
-const percentFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
-
-function percent(value: number | null) {
-    return value === null ? '-' : `${percentFormat.format(value)}%`;
-}
 
 export default function Index({ stops, routes, filters, summary, liveReliability, slots, weekly }: Props) {
     const [mounted, setMounted] = useState(false);
@@ -85,10 +61,7 @@ export default function Index({ stops, routes, filters, summary, liveReliability
                     <NavLink href="/">Chegadas</NavLink>
                 </header>
 
-                <form
-                    className="flex flex-col gap-3 rounded-lg bg-white p-3 shadow-sm"
-                    onSubmit={(e) => e.preventDefault()}
-                >
+                <div className="flex flex-col gap-3 rounded-lg bg-white p-3 shadow-sm">
                     <label className="flex flex-col gap-1 text-sm">
                         Ponto
                         <select
@@ -138,7 +111,7 @@ export default function Index({ stops, routes, filters, summary, liveReliability
                             />
                         </label>
                     </div>
-                </form>
+                </div>
 
                 {summary.length === 0 ? (
                     <p className="rounded-lg bg-white p-4 text-sm text-zinc-500 shadow-sm">
@@ -168,14 +141,7 @@ function SummaryTable({ summary }: { summary: RouteSummary[] }) {
                 <thead>
                     <tr className="border-b border-zinc-200 text-left text-zinc-500">
                         <th className="px-3 py-2 font-medium">Linha</th>
-                        <th className="px-3 py-2 text-right font-medium">Viagens</th>
-                        <th className="px-3 py-2 text-right font-medium">Média</th>
-                        <th className="px-3 py-2 text-right font-medium">Mediana</th>
-                        <th className="px-3 py-2 text-right font-medium">Adiant.</th>
-                        <th className="px-3 py-2 text-right font-medium">No horário</th>
-                        <th className="px-3 py-2 text-right font-medium">Atras.</th>
-                        <th className="px-3 py-2 text-right font-medium">Não passou</th>
-                        <th className="px-3 py-2 text-right font-medium">Sem dados</th>
+                        <FiguresHeaders />
                         <th className="px-3 py-2 text-right font-medium">Sem tabela</th>
                     </tr>
                 </thead>
@@ -183,21 +149,7 @@ function SummaryTable({ summary }: { summary: RouteSummary[] }) {
                     {summary.map((row) => (
                         <tr key={row.route} className="border-b border-zinc-100 last:border-0">
                             <th className="px-3 py-2 text-left font-semibold">{row.route}</th>
-                            <td className="px-3 py-2 text-right tabular-nums">
-                                {row.tripsWithDelay}
-                                {row.fewData && (
-                                    <span className="ml-1 rounded bg-amber-100 px-1 text-xs text-amber-800">
-                                        poucos dados
-                                    </span>
-                                )}
-                            </td>
-                            <td className="px-3 py-2 text-right tabular-nums">{minutes(row.meanMinutes)}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">{minutes(row.medianMinutes)}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">{percent(row.earlyPercent)}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">{percent(row.onTimePercent)}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">{percent(row.latePercent)}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">{row.notPassed}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">{row.noData}</td>
+                            <FiguresCells figures={row} />
                             <td className="px-3 py-2 text-right tabular-nums">{row.withoutTimetable}</td>
                         </tr>
                     ))}

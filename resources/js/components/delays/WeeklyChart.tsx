@@ -1,5 +1,7 @@
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
+import { minutes } from './format';
+
 export interface WeekRoute {
     weekStart: string;
     route: string;
@@ -12,12 +14,6 @@ const SERIES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17'
 const INK = '#191919';
 const MUTED = '#666666';
 const GRID = '#e4e4e7';
-
-const minutesFormat = new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-    signDisplay: 'exceptZero',
-});
 
 function weekLabel(weekStart: string) {
     const [, month, day] = weekStart.split('-');
@@ -81,10 +77,7 @@ export default function WeeklyChart({ weekly, routes }: { weekly: WeekRoute[]; r
                         <Tooltip
                             cursor={{ fill: '#f4f4f5' }}
                             labelFormatter={(weekStart) => `Semana de ${weekLabel(weekStart as string)}`}
-                            formatter={(value, route) => [
-                                `${minutesFormat.format(Number(value))} min`,
-                                `Linha ${route}`,
-                            ]}
+                            formatter={(value, route) => [`${minutes(Number(value))} min`, `Linha ${route}`]}
                             contentStyle={{ fontSize: 14, color: INK }}
                         />
                         {shown.map((route) => (
@@ -123,7 +116,7 @@ export default function WeeklyChart({ weekly, routes }: { weekly: WeekRoute[]; r
                                     <td className="px-3 py-2">{weekLabel(entry.weekStart)}</td>
                                     <td className="px-3 py-2">{entry.route}</td>
                                     <td className="px-3 py-2 text-right tabular-nums">
-                                        {minutesFormat.format(entry.medianMinutes)}
+                                        {minutes(entry.medianMinutes)}
                                     </td>
                                     <td className="px-3 py-2 text-right tabular-nums">{entry.trips}</td>
                                 </tr>
