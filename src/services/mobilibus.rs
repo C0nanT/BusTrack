@@ -8,7 +8,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::time::Instant;
 
-use crate::models::{FailureReason, Outcome, Prediction, SourceRequest, Stop, Trigger};
+use crate::models::{FailureReason, Network, Outcome, Prediction, SourceRequest, Stop, Trigger};
 
 pub const TIMEZONE: &str = "America/Sao_Paulo";
 const ENDPOINT: &str = "https://mobilibus.com/api/departures";
@@ -50,6 +50,7 @@ pub struct FoundStop {
 /// A predicted arrival of one scheduled trip at a stop.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Departure {
+    pub network: Network,
     pub trip_id: i64,
     pub trip_feed_id: String,
     pub color: String,
@@ -166,7 +167,8 @@ impl Mobilibus {
     /// Departures for the stop, reusing a recent successful query.
     /// When the source fails the failure is recorded and the list comes back empty.
     pub async fn departures(&self, stop: &Stop, trigger: Trigger) -> laravel::Result<Vec<Departure>> {
-        let key = format!("departures:{}", stop.id);
+        let network = stop.network();
+        let key = format!("departures:{}:{}", stop.id, network.project_id());
         if let Some(recent) = cache::get::<RecentQuery>(&key).await?
             && self.reuses(recent.fetched_at)
         {
@@ -186,15 +188,16 @@ impl Mobilibus {
         let (request, board) = self
             .call(
                 Some(stop),
+                network,
                 trigger,
                 ENDPOINT,
-                board_query(stop.project_id, stop.source_stop_id),
+                board_query(network, stop.source_stop_id),
             )
             .await?;
         let Some(board) = board else {
             return Ok(Vec::new());
         };
-        let departures = departures_from(board)?;
+        let departures = departures_from(network, board)?;
 
         let observation = Observation {
             stop_id: stop.id,
@@ -215,7 +218,8 @@ impl Mobilibus {
     }
 
     /// Details of a trip, reusing a recent answer, a failure included; `None` when the source failed.
-    pub async fn trip_details(&self, project_id: i32, trip_id: i64) -> laravel::Result<Option<TripDetails>> {
+    pub async fn trip_details(&self, network: Network, trip_id: i64) -> laravel::Result<Option<TripDetails>> {
+        let project_id = network.project_id();
         let key = format!("trip-details:{project_id}:{trip_id}");
         if let Some(recent) = cache::get::<RecentTripDetails>(&key).await?
             && self.reuses(recent.fetched_at)
@@ -225,7 +229,7 @@ impl Mobilibus {
 
         let query = [("project_id", project_id.to_string()), ("trip_id", trip_id.to_string())];
         let (_, wire) = self
-            .call::<WireTripDetails>(None, Trigger::Adhoc, TRIP_DETAILS_ENDPOINT, query)
+            .call::<WireTripDetails>(None, network, Trigger::Adhoc, TRIP_DETAILS_ENDPOINT, query)
             .await?;
         let recent = RecentTripDetails {
             fetched_at: laravel::now().timestamp(),
@@ -239,18 +243,25 @@ impl Mobilibus {
     /// Departures of a stop that is not registered yet; `None` when the source failed.
     pub async fn preview_departures(
         &self,
-        project_id: i32,
+        network: Network,
         source_stop_id: i64,
     ) -> laravel::Result<Option<Vec<Departure>>> {
         let (_, board) = self
-            .call(None, Trigger::Adhoc, ENDPOINT, board_query(project_id, source_stop_id))
+            .call(
+                None,
+                network,
+                Trigger::Adhoc,
+                ENDPOINT,
+                board_query(network, source_stop_id),
+            )
             .await?;
 
-        board.map(departures_from).transpose()
+        board.map(|board| departures_from(network, board)).transpose()
     }
 
     /// The stops on one zoom 14 map tile, kept for a day; `None` when the source failed.
-    pub async fn tile_stops(&self, project_id: i32, column: u32, row: u32) -> laravel::Result<Option<Vec<FoundStop>>> {
+    pub async fn tile_stops(&self, network: Network, column: u32, row: u32) -> laravel::Result<Option<Vec<FoundStop>>> {
+        let project_id = network.project_id();
         let key = format!("stop-tile:{project_id}:{column}:{row}");
         if let Some(stops) = cache::get::<Vec<FoundStop>>(&key).await? {
             return Ok(Some(stops));
@@ -261,7 +272,7 @@ impl Mobilibus {
             ("tile", format!("{column},{row},{MAP_ZOOM}")),
         ];
         let (_, stops) = self
-            .call::<Vec<FoundStop>>(None, Trigger::Adhoc, STOPS_ENDPOINT, query)
+            .call::<Vec<FoundStop>>(None, network, Trigger::Adhoc, STOPS_ENDPOINT, query)
             .await?;
         let Some(stops) = stops else {
             return Ok(None);
@@ -284,12 +295,12 @@ impl Mobilibus {
 
     /// The API has no lookup by code, so scan the map tiles until the stop shows up,
     /// starting with the tile the stop was picked on, when there is one.
-    pub async fn find_stop(&self, project_id: i32, code: &str, hint: Option<Tile>) -> laravel::Result<Lookup> {
+    pub async fn find_stop(&self, network: Network, code: &str, hint: Option<Tile>) -> laravel::Result<Lookup> {
         let around_centre = TILE_COLUMNS.flat_map(|column| TILE_ROWS.map(move |row| (column, row)));
         let tiles = hint.filter(|&tile| in_city(tile)).into_iter().chain(around_centre);
 
         for (column, row) in tiles {
-            let Some(stops) = self.tile_stops(project_id, column, row).await? else {
+            let Some(stops) = self.tile_stops(network, column, row).await? else {
                 return Ok(Lookup::Unavailable);
             };
 
@@ -305,6 +316,7 @@ impl Mobilibus {
     async fn call<T: Answer>(
         &self,
         stop: Option<&Stop>,
+        network: Network,
         trigger: Trigger,
         endpoint: &str,
         query: [(&str, String); 2],
@@ -333,6 +345,7 @@ impl Mobilibus {
 
         let request = create!(SourceRequest {
             stop_id: stop.map(|stop| stop.id),
+            network,
             endpoint,
             started_at,
             duration_ms,
@@ -379,9 +392,9 @@ fn url_of(endpoint: &str, query: &[(&str, String)]) -> String {
     format!("{endpoint}?{}", pairs.join("&"))
 }
 
-fn board_query(project_id: i32, source_stop_id: i64) -> [(&'static str, String); 2] {
+fn board_query(network: Network, source_stop_id: i64) -> [(&'static str, String); 2] {
     [
-        ("project_id", project_id.to_string()),
+        ("project_id", network.project_id().to_string()),
         ("stop_id", source_stop_id.to_string()),
     ]
 }
@@ -404,6 +417,7 @@ async fn record_predictions(observation: &Observation, departures: &[Departure])
         row!(Prediction {
             stop_id: observation.stop_id,
             source_request_id: observation.source_request_id,
+            network: departure.network,
             trip_feed_id: departure.trip_feed_id.clone(),
             route_short_name: departure.route_short_name.clone(),
             scheduled_at: (!live).then_some(departure.expected_at),
@@ -432,7 +446,7 @@ fn classify(error: &client::Error) -> (FailureReason, Option<i32>) {
     }
 }
 
-fn departures_from(board: Board) -> laravel::Result<Vec<Departure>> {
+fn departures_from(network: Network, board: Board) -> laravel::Result<Vec<Departure>> {
     // The API sends wall-clock times without a date, relative to the local service day.
     let now = laravel::now().in_tz(TIMEZONE)?;
     let today = now.date();
@@ -444,6 +458,7 @@ fn departures_from(board: Board) -> laravel::Result<Vec<Departure>> {
             let operating_on = operating_day(&departure.trip_feed_id, date, departure.time)?;
 
             departures.push(Departure {
+                network,
                 trip_id: trip.trip_id,
                 color: trip.color.clone(),
                 trip_feed_id: departure.trip_feed_id,

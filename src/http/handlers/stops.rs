@@ -7,7 +7,7 @@ use laravel::time::Timestamp;
 use laravel::validation::invalid;
 use serde::Serialize;
 
-use crate::models::{SIM_PROJECT_ID, Stop};
+use crate::models::{Network, SIM_PROJECT_ID, Stop};
 use crate::services::mobilibus::{FoundStop, Lookup, Mobilibus};
 
 #[laravel::query]
@@ -93,7 +93,7 @@ pub async fn create(Query(search): Query<Search>, mobilibus: Inject<Mobilibus>) 
         ));
     };
 
-    let found = match mobilibus.find_stop(SIM_PROJECT_ID, &code, hint).await? {
+    let found = match mobilibus.find_stop(Network::Sim, &code, hint).await? {
         Lookup::Found(found) => found,
         Lookup::NotFound => {
             return Ok(inertia::render(
@@ -121,7 +121,7 @@ pub async fn store(mobilibus: Inject<Mobilibus>, Valid(form): Valid<StoreStop>) 
     let code = form.code.trim().to_owned();
 
     let found = match mobilibus
-        .find_stop(SIM_PROJECT_ID, &code, form.column.zip(form.row))
+        .find_stop(Network::Sim, &code, form.column.zip(form.row))
         .await?
     {
         Lookup::Found(found) => found,
@@ -173,7 +173,7 @@ pub async fn destroy(stop: Stop) -> laravel::Result<Redirect> {
 /// The distinct lines serving the stop with the destinations they announce, so the user can confirm the side of the street.
 /// `None` when the source failed.
 async fn lines_of(mobilibus: &Mobilibus, found: &FoundStop) -> laravel::Result<Option<Vec<Line>>> {
-    let Some(departures) = mobilibus.preview_departures(SIM_PROJECT_ID, found.stop_id).await? else {
+    let Some(departures) = mobilibus.preview_departures(Network::Sim, found.stop_id).await? else {
         return Ok(None);
     };
 

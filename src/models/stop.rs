@@ -2,7 +2,7 @@ use laravel::model::{Faker, IntoCreate, create, factory, model, update};
 use laravel::str::Str;
 use laravel::time::{Dates, Timestamp, ToSpan};
 
-pub const SIM_PROJECT_ID: i32 = 332;
+use crate::models::{Network, SIM_PROJECT_ID};
 
 /// How long automatic collection keeps running after the last visit to the arrivals page.
 pub const COLLECTION_MINUTES: i64 = 30;
@@ -23,6 +23,11 @@ pub struct Stop {
 }
 
 impl Stop {
+    /// Stops are only ever registered from the SIM.
+    pub fn network(&self) -> Network {
+        Network::of_project(self.project_id).unwrap_or_default()
+    }
+
     pub fn heads_to(&self, headsign: &str) -> bool {
         normalize(headsign) == normalize(&self.destination)
     }

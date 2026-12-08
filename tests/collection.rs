@@ -1,7 +1,7 @@
 mod common;
 
 use app::console::collect_departures;
-use app::models::{FailureReason, Outcome, Prediction, SourceRequest, Stop, Trigger};
+use app::models::{FailureReason, Network, Outcome, Prediction, SourceRequest, Stop, Trigger};
 use app::seeders;
 use common::{board, departures_920652, departures_calls, fake_source, sao_paulo, scheduled};
 use laravel::http::client;
@@ -27,9 +27,11 @@ async fn collects_while_the_arrivals_page_was_seen_in_the_last_thirty_minutes(ap
     let request = SourceRequest::query().first().await?.unwrap();
     assert_eq!(request.trigger, Trigger::Automatic);
     assert_eq!(request.outcome, Outcome::Success);
+    assert_eq!(request.network, Network::Sim);
 
     let predictions = Prediction::query().get().await?;
     assert_eq!(predictions.len() as u64, FIXTURE_DEPARTURES);
+    assert!(predictions.iter().all(|prediction| prediction.network == Network::Sim));
     assert!(
         predictions
             .iter()

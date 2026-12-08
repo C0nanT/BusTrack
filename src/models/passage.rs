@@ -7,7 +7,7 @@ use laravel::time::civil::Date;
 use laravel::time::{Dates, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Prediction, SourceRequest, Stop};
+use crate::models::{Network, Prediction, SourceRequest, Stop};
 use crate::services::mobilibus::TIMEZONE;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Enum)]
@@ -31,6 +31,8 @@ pub enum PassageOrigin {
 pub struct Passage {
     pub id: i64,
     pub stop_id: i64,
+    #[default]
+    pub network: Network,
     pub trip_feed_id: String,
     pub route_short_name: String,
     pub operating_on: Date,
@@ -60,6 +62,7 @@ enum Verdict {
 
 /// The scheduled trip a passage is about.
 pub struct TripRef {
+    pub network: Network,
     pub trip_feed_id: String,
     pub route_short_name: String,
     pub operating_on: Date,
@@ -96,6 +99,7 @@ impl Passage {
             }
             None => Ok(create!(Passage {
                 stop: stop,
+                network: trip.network,
                 trip_feed_id: trip.trip_feed_id,
                 route_short_name: trip.route_short_name,
                 operating_on: trip.operating_on,
@@ -191,6 +195,7 @@ async fn record_gps(
 ) -> laravel::Result<()> {
     create!(Passage {
         stop: stop,
+        network: observations[0].network,
         trip_feed_id,
         route_short_name: observations[0].route_short_name.as_str(),
         operating_on,

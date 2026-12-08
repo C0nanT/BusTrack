@@ -1,6 +1,6 @@
 mod common;
 
-use app::models::{HiddenRoute, Stop};
+use app::models::{HiddenRoute, Network, Stop};
 use common::{departures_920652, sao_paulo};
 use laravel::http::client;
 use laravel::model::create;
@@ -36,6 +36,9 @@ async fn hiding_a_line_removes_it_from_that_stop_only(app: Application) -> larav
         .equals("stops.1.arrivals.0.routeShortName", "670")
         .equals("stops.1.arrivals.0.minutes", 3)
         .has_count("stops.1.hiddenRoutes", 0);
+
+    let hidden = HiddenRoute::query().first().await?.unwrap();
+    assert_eq!(hidden.network, Network::Sim);
 
     Ok(())
 }
