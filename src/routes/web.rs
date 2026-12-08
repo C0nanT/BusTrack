@@ -2,10 +2,11 @@ use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 use laravel::routing::resource;
 
-use crate::http::handlers::{arrivals, passages, source_requests, stops};
+use crate::http::handlers::{arrivals, delays, passages, source_requests, stops};
 
 pub fn routes(route: &mut Router) {
     route.get("/", arrivals::index);
+    route.get("/delays", delays::index);
     route.get("/source-requests", source_requests::index);
     resource!(stops);
     resource!(stops::hidden_routes::{store, destroy});
