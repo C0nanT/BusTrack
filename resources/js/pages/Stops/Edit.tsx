@@ -1,5 +1,6 @@
 import { Link, useForm } from '@inertiajs/react';
 
+import MetropolitanLink from '../../components/MetropolitanLink';
 import StopFields from '../../components/StopFields';
 import Page from '../../components/Page';
 import { card, meta, primaryButton, secondaryLink } from '../../components/styles';
@@ -12,7 +13,10 @@ interface Props {
 export default function Edit({ stop }: Props) {
     const form = useForm({
         destination: stop.destination,
+        metropolitan_stop_id: stop.metropolitanStopId,
+        metropolitan_destination: stop.metropolitanDestination ?? '',
     });
+    const position = stop.lat !== null && stop.lng !== null ? { lat: stop.lat, lng: stop.lng } : null;
 
     return (
         <Page title="Editar ponto">
@@ -35,6 +39,16 @@ export default function Edit({ stop }: Props) {
                     <StopFields
                         data={form.data}
                         errors={form.errors}
+                        onChange={(changes) => form.setData({ ...form.data, ...changes })}
+                    />
+                </div>
+
+                <div className={`p-4 ${card}`}>
+                    <MetropolitanLink
+                        position={position}
+                        data={form.data}
+                        errors={form.errors}
+                        linkedName={stop.metropolitanName}
                         onChange={(changes) => form.setData({ ...form.data, ...changes })}
                     />
                 </div>

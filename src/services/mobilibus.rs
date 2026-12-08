@@ -30,6 +30,7 @@ pub fn in_city((column, row): Tile) -> bool {
 }
 /// The API wants the map zoom, while the tile indices are computed two zoom levels lower.
 const MAP_ZOOM: u32 = 16;
+const TILE_ZOOM: u32 = 14;
 
 const REUSE_SECONDS: i64 = 30;
 /// When the passenger asks for fresh data. The source's CDN keeps its answers for about this long.
@@ -45,6 +46,48 @@ pub struct FoundStop {
     pub address: String,
     pub lat: f64,
     pub lng: f64,
+}
+
+/// A stop standing close to a point, with the distance in metres.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NearbyStop {
+    #[serde(flatten)]
+    pub stop: FoundStop,
+    pub distance: u32,
+}
+
+/// The zoom 14 tiles covering the square of `metres` around a point; a point near a tile edge reaches into its neighbour.
+fn tiles_around((lat, lng): (f64, f64), metres: f64) -> Vec<Tile> {
+    let dlat = (metres / EARTH_RADIUS_METRES).to_degrees();
+    let dlng = dlat / lat.to_radians().cos();
+    let (west, south) = tile_of(lat - dlat, lng - dlng);
+    let (east, north) = tile_of(lat + dlat, lng + dlng);
+    // Tile rows grow southwards.
+    let (columns, rows) = (west..=east, north..=south);
+
+    columns
+        .flat_map(|column| rows.clone().map(move |row| (column, row)))
+        .collect()
+}
+
+fn tile_of(lat: f64, lng: f64) -> Tile {
+    let tiles = f64::from(1u32 << TILE_ZOOM);
+    let column = (lng + 180.0) / 360.0 * tiles;
+    let rad = lat.to_radians();
+    let row = (1.0 - (rad.tan() + 1.0 / rad.cos()).ln() / std::f64::consts::PI) / 2.0 * tiles;
+
+    (column as u32, row as u32)
+}
+
+const EARTH_RADIUS_METRES: f64 = 6_371_000.0;
+
+/// Haversine distance.
+fn distance_metres((lat1, lng1): (f64, f64), (lat2, lng2): (f64, f64)) -> f64 {
+    let (dlat, dlng) = ((lat2 - lat1).to_radians(), (lng2 - lng1).to_radians());
+    let a = (dlat / 2.0).sin().powi(2) + lat1.to_radians().cos() * lat2.to_radians().cos() * (dlng / 2.0).sin().powi(2);
+
+    2.0 * EARTH_RADIUS_METRES * a.sqrt().asin()
 }
 
 /// A predicted arrival of one scheduled trip at a stop.
@@ -283,7 +326,8 @@ impl Mobilibus {
 
         let stops: Vec<FoundStop> = stops
             .into_iter()
-            .filter(|stop| stop.code.is_some())
+            // Most metropolitan stops have no code; the SIM ones without it are not real stops.
+            .filter(|stop| network == Network::Metropolitan || stop.code.is_some())
             .map(|stop| FoundStop {
                 name: stop.name.trim().to_owned(),
                 address: stop.address.trim().to_owned(),
@@ -294,6 +338,31 @@ impl Mobilibus {
         cache::put(&key, &stops, 1.day()).await?;
 
         Ok(Some(stops))
+    }
+
+    /// The stops of `network` within `metres` of a point, nearest first; `None` when the source failed.
+    pub async fn stops_near(
+        &self,
+        network: Network,
+        (lat, lng): (f64, f64),
+        metres: f64,
+    ) -> laravel::Result<Option<Vec<NearbyStop>>> {
+        let mut nearby = Vec::new();
+        for (column, row) in tiles_around((lat, lng), metres) {
+            let Some(stops) = self.tile_stops(network, column, row).await? else {
+                return Ok(None);
+            };
+            nearby.extend(stops.into_iter().filter_map(|stop| {
+                let distance = distance_metres((lat, lng), (stop.lat, stop.lng));
+                (distance <= metres).then_some(NearbyStop {
+                    stop,
+                    distance: distance.round() as u32,
+                })
+            }));
+        }
+        nearby.sort_by_key(|nearby| nearby.distance);
+
+        Ok(Some(nearby))
     }
 
     /// The API has no lookup by code, so scan the map tiles until the stop shows up,
@@ -605,4 +674,33 @@ fn decode_polyline(encoded: &str) -> Vec<[f64; 2]> {
         points.push([lat as f64 / 1e5, lng as f64 / 1e5]);
     }
     points
+}
+
+#[cfg(test)]
+mod geography_tests {
+    use super::{distance_metres, tile_of, tiles_around};
+
+    #[test]
+    fn a_point_is_on_the_tile_the_source_listed_it_in() {
+        assert_eq!(tile_of(-27.598409, -48.578141), (5981, 9499));
+    }
+
+    #[test]
+    fn two_stops_across_the_sidewalk_are_a_few_metres_apart() {
+        let distance = distance_metres((-27.598409, -48.578141), (-27.59844374, -48.57813388));
+        assert!((3.0..5.0).contains(&distance), "{distance}");
+    }
+
+    #[test]
+    fn a_point_in_the_middle_of_a_tile_needs_only_that_tile() {
+        assert_eq!(tiles_around((-27.598409, -48.578141), 150.0), vec![(5981, 9499)]);
+    }
+
+    #[test]
+    fn a_point_by_the_edge_reaches_into_the_neighbouring_tile() {
+        // Tile column 5981 starts at this longitude.
+        let west_edge = 5981.0 / 16384.0 * 360.0 - 180.0;
+        let tiles = tiles_around((-27.598409, west_edge + 0.0005), 150.0);
+        assert_eq!(tiles, vec![(5980, 9499), (5981, 9499)]);
+    }
 }

@@ -1,6 +1,7 @@
 import { Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
+import MetropolitanLink from '../../components/MetropolitanLink';
 import StopFields, { FieldError } from '../../components/StopFields';
 import StopPicker, { tileOf } from '../../components/StopPicker';
 import Page from '../../components/Page';
@@ -81,6 +82,8 @@ function NewStop({ stop, lines }: { stop: FoundStop; lines: Line[] }) {
     const form = useForm({
         code: stop.code,
         destination: '',
+        metropolitan_stop_id: null as number | null,
+        metropolitan_destination: '',
         ...tileOf(stop.lat, stop.lng),
     });
 
@@ -120,6 +123,15 @@ function NewStop({ stop, lines }: { stop: FoundStop; lines: Line[] }) {
                     onChange={(changes) => form.setData({ ...form.data, ...changes })}
                 />
                 <FieldError message={form.errors.code} />
+            </div>
+
+            <div className={`p-4 ${card}`}>
+                <MetropolitanLink
+                    position={{ lat: stop.lat, lng: stop.lng }}
+                    data={form.data}
+                    errors={form.errors}
+                    onChange={(changes) => form.setData({ ...form.data, ...changes })}
+                />
             </div>
 
             <button type="submit" disabled={form.processing} className={primaryButton}>
