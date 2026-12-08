@@ -1,6 +1,6 @@
 mod common;
 
-use app::models::{FailureReason, Outcome, SourceRequest, Stop, Trigger};
+use app::models::{FailureReason, Network, Outcome, SourceRequest, Stop, Trigger};
 use common::sao_paulo;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -143,5 +143,36 @@ async fn requests_can_be_limited_to_failures(app: Application) {
         .assert_inertia()
         .has_count("requests.data", 1)
         .equals("requests.data.0.outcome", "failure")
+        .etc();
+}
+
+#[laravel::test]
+async fn each_request_shows_its_network_and_the_list_filters_by_it(app: Application) {
+    let stop = Stop::factory().create().await.unwrap();
+    create!(SourceRequest::factory() { stop: &stop, network: Network::Sim })
+        .await
+        .unwrap();
+    create!(SourceRequest::factory() { stop: &stop, network: Network::Metropolitan })
+        .await
+        .unwrap();
+
+    app.get("/source-requests")
+        .await
+        .assert_inertia()
+        .has_count("requests.data", 2)
+        .etc();
+
+    app.get("/source-requests?network=metropolitan")
+        .await
+        .assert_inertia()
+        .has_count("requests.data", 1)
+        .equals("requests.data.0.network", "metropolitan")
+        .etc();
+
+    app.get("/source-requests?network=sim")
+        .await
+        .assert_inertia()
+        .has_count("requests.data", 1)
+        .equals("requests.data.0.network", "sim")
         .etc();
 }

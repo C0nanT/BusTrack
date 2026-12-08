@@ -1,13 +1,16 @@
 mod common;
 
 use app::console::collect_departures;
-use app::models::{Network, Outcome, Prediction, SourceRequest, Stop};
+use app::models::{
+    FailureReason, Network, Outcome, Passage, PassageOrigin, PassageStatus, Prediction, SourceRequest, Stop, TripRef,
+};
 use app::seeders;
 use common::{board, departures_625_28455621, departures_calls, sao_paulo, scheduled};
 use laravel::http::client::{self, HttpFake};
 use laravel::model::update;
 use laravel::testing::prelude::*;
 use laravel::time::ZonedDateTime;
+use laravel::time::civil::date;
 use serde_json::{Value, json};
 
 /// The captured metropolitan board has 145 departures, 42 of them today to Florianópolis, 11 within the hour of 16h51.
@@ -205,6 +208,138 @@ async fn collection_keeps_the_other_network_when_one_fails(app: Application) -> 
     assert_eq!(failed.len(), 1);
     assert_eq!(failed[0].network, Network::Sim);
     assert_eq!(Prediction::query().count().await?, 145);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_metropolitan_failure_is_recorded_with_its_reason_and_keeps_the_sim_predictions(
+    app: Application,
+) -> laravel::Result<()> {
+    seed_linked_stop(&app).await;
+    let _http = fake_networks(Some(sim_board()), None);
+    app.travel_to(tuesday("16:51:00"));
+    Stop::keep_collecting(laravel::now().timestamp()).await?;
+
+    collect_departures().await?;
+
+    let failed = SourceRequest::query()
+        .filter(SourceRequest::outcome.eq(Outcome::Failure))
+        .get()
+        .await?;
+    assert_eq!(failed.len(), 1);
+    assert_eq!(failed[0].network, Network::Metropolitan);
+    assert_eq!(failed[0].failure_reason, Some(FailureReason::Http));
+    assert_eq!(failed[0].http_status, Some(503));
+    assert_eq!(Prediction::query().count().await?, 2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn metropolitan_predictions_are_recorded_as_timetable_only(app: Application) -> laravel::Result<()> {
+    seed_linked_stop(&app).await;
+    let _http = fake_networks(Some(sim_board()), Some(departures_625_28455621()));
+    app.travel_to(tuesday("16:51:00"));
+    Stop::keep_collecting(laravel::now().timestamp()).await?;
+
+    collect_departures().await?;
+
+    let metropolitan = Prediction::query()
+        .filter(Prediction::network.eq(Network::Metropolitan))
+        .get()
+        .await?;
+    assert!(metropolitan.iter().all(|prediction| !prediction.live));
+    assert!(metropolitan.iter().all(|prediction| prediction.scheduled_at.is_some()));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_metropolitan_trip_without_a_manual_record_ends_up_with_no_data_never_not_passed(
+    app: Application,
+) -> laravel::Result<()> {
+    seed_linked_stop(&app).await;
+    let _http = fake_networks(Some(sim_board()), Some(departures_625_28455621()));
+    app.travel_to(tuesday("16:51:00"));
+    Stop::keep_collecting(laravel::now().timestamp()).await?;
+    collect_departures().await?;
+
+    app.travel_to(tuesday("17:40:00"));
+    Stop::keep_collecting(laravel::now().timestamp()).await?;
+    collect_departures().await?;
+
+    let metropolitan = Passage::query()
+        .filter(Passage::network.eq(Network::Metropolitan))
+        .get()
+        .await?;
+    assert!(!metropolitan.is_empty());
+    assert!(
+        metropolitan
+            .iter()
+            .all(|passage| passage.status == PassageStatus::NoData)
+    );
+    assert!(metropolitan.iter().all(|passage| passage.origin == PassageOrigin::Gps));
+    assert!(
+        metropolitan
+            .iter()
+            .any(|passage| passage.trip_feed_id == "13231S90P161000")
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_manual_record_of_a_metropolitan_trip_is_kept_and_no_data_is_not_added(
+    app: Application,
+) -> laravel::Result<()> {
+    seed_linked_stop(&app).await;
+    let _http = fake_networks(Some(sim_board()), Some(departures_625_28455621()));
+    app.travel_to(tuesday("16:51:00"));
+    Stop::keep_collecting(laravel::now().timestamp()).await?;
+    collect_departures().await?;
+    let stop = Stop::query().first().await?.unwrap();
+    let trip = TripRef {
+        network: Network::Metropolitan,
+        trip_feed_id: "13231S90P161000".to_owned(),
+        route_short_name: "0355".to_owned(),
+        operating_on: date(2026, 12, 8),
+        scheduled_at: None,
+    };
+    Passage::record_manual(&stop, trip, PassageStatus::Passed, Some(laravel::now().timestamp())).await?;
+
+    app.travel_to(tuesday("17:40:00"));
+    Stop::keep_collecting(laravel::now().timestamp()).await?;
+    collect_departures().await?;
+
+    let of_trip = Passage::query()
+        .filter(Passage::trip_feed_id.eq("13231S90P161000"))
+        .get()
+        .await?;
+    assert_eq!(of_trip.len(), 1);
+    assert_eq!(of_trip[0].origin, PassageOrigin::Manual);
+    assert_eq!(of_trip[0].status, PassageStatus::Passed);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_same_trip_feed_id_in_both_networks_is_two_passages(app: Application) -> laravel::Result<()> {
+    seed_linked_stop(&app).await;
+    let stop = Stop::query().first().await?.unwrap();
+    app.travel_to(tuesday("16:51:00"));
+    for network in [Network::Sim, Network::Metropolitan] {
+        let trip = TripRef {
+            network,
+            trip_feed_id: "SHARED".to_owned(),
+            route_short_name: "1".to_owned(),
+            operating_on: date(2026, 12, 8),
+            scheduled_at: None,
+        };
+        Passage::record_manual(&stop, trip, PassageStatus::Passed, None).await?;
+    }
+
+    assert_eq!(Passage::query().count().await?, 2);
 
     Ok(())
 }
