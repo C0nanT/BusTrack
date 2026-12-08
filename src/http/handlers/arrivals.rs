@@ -3,7 +3,7 @@ use laravel::prelude::*;
 use laravel::time::{Dates, Timestamp};
 use serde::Serialize;
 
-use crate::models::{HiddenRoute, Outcome, SourceRequest, Stop, Trigger};
+use crate::models::{HiddenRoute, Network, Outcome, SourceRequest, Stop, Trigger};
 use crate::services::mobilibus::{Departure, DepartureStatus, Mobilibus, TIMEZONE};
 
 mod trip_map;
@@ -21,7 +21,8 @@ struct StopArrivals {
     destination: String,
     arrivals: Vec<Arrival>,
     hidden_routes: Vec<HiddenLine>,
-    source_failure: Option<SourceFailure>,
+    /// The networks whose latest query failed; the other networks still list their buses.
+    source_failures: Vec<SourceFailure>,
     /// When the source last answered for this stop, so the page can show how old the list is.
     updated_at: Option<Timestamp>,
 }
@@ -36,6 +37,7 @@ struct HiddenLine {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SourceFailure {
+    network: Network,
     /// Local time (HH:MM) of the last successful query, if there ever was one.
     last_success_at: Option<String>,
 }
@@ -43,6 +45,7 @@ struct SourceFailure {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Arrival {
+    network: Network,
     trip_feed_id: String,
     route_short_name: String,
     route_long_name: String,
@@ -76,9 +79,15 @@ pub async fn index(
     let mut listed_all = Vec::new();
 
     for stop in Stop::query().order_by(Stop::id.asc()).get().await? {
-        let departures = mobilibus.departures(&stop, Trigger::Adhoc).await?;
-        let last_success = SourceRequest::latest_success_for(&stop).await?;
-        let source_failure = source_failure(&stop, last_success.as_ref()).await?;
+        let mut departures = Vec::new();
+        let mut source_failures = Vec::new();
+        let mut updated_at: Option<Timestamp> = None;
+        for network in stop.networks() {
+            departures.extend(mobilibus.departures(&stop, network, Trigger::Adhoc).await?);
+            let last_success = SourceRequest::latest_success_for(&stop, network).await?;
+            source_failures.extend(source_failure(&stop, network, last_success.as_ref()).await?);
+            updated_at = updated_at.max(last_success.map(|request| request.started_at));
+        }
         let hidden = HiddenRoute::query()
             .filter(HiddenRoute::stop_id.eq(stop.id))
             .order_by(HiddenRoute::route_short_name.asc())
@@ -86,7 +95,7 @@ pub async fn index(
             .await?;
         let listed = upcoming(&stop, departures, &hidden, now);
         listed_all.extend(listed.iter().cloned().map(|departure| ListedDeparture {
-            source_stop_id: stop.source_stop_id,
+            source_stop_id: stop.source_stop_id_on(departure.network).unwrap_or(stop.source_stop_id),
             departure,
         }));
         stops.push(StopArrivals {
@@ -101,8 +110,8 @@ pub async fn index(
                     route_short_name: route.route_short_name,
                 })
                 .collect(),
-            source_failure,
-            updated_at: last_success.map(|request| request.started_at),
+            source_failures,
+            updated_at,
             id: stop.id,
             code: stop.code,
             name: stop.name,
@@ -124,8 +133,12 @@ pub async fn index(
     ))
 }
 
-async fn source_failure(stop: &Stop, last_success: Option<&SourceRequest>) -> laravel::Result<Option<SourceFailure>> {
-    let failed = SourceRequest::latest_for(stop)
+async fn source_failure(
+    stop: &Stop,
+    network: Network,
+    last_success: Option<&SourceRequest>,
+) -> laravel::Result<Option<SourceFailure>> {
+    let failed = SourceRequest::latest_for(stop, network)
         .await?
         .is_some_and(|request| request.outcome == Outcome::Failure);
     if !failed {
@@ -137,15 +150,18 @@ async fn source_failure(stop: &Stop, last_success: Option<&SourceRequest>) -> la
         None => None,
     };
 
-    Ok(Some(SourceFailure { last_success_at }))
+    Ok(Some(SourceFailure {
+        network,
+        last_success_at,
+    }))
 }
 
-/// The next hour of arrivals heading to the stop's destination, but never fewer than three.
+/// The next hour of arrivals of every network heading to the stop's destination, but never fewer than three.
 fn upcoming(stop: &Stop, departures: Vec<Departure>, hidden: &[HiddenRoute], now: Timestamp) -> Vec<Departure> {
     let mut departures: Vec<Departure> = departures
         .into_iter()
         .filter(|departure| {
-            stop.heads_to(&departure.headsign)
+            stop.heads_to(departure.network, &departure.headsign)
                 && departure.expected_at >= now
                 && !hidden.iter().any(|route| {
                     route.network == departure.network && route.route_short_name == departure.route_short_name
@@ -167,6 +183,7 @@ fn upcoming(stop: &Stop, departures: Vec<Departure>, hidden: &[HiddenRoute], now
 impl Arrival {
     fn from(departure: Departure, now: Timestamp) -> Self {
         Self {
+            network: departure.network,
             minutes: now.diff_in_minutes(&departure.expected_at),
             status: departure.status(),
             trip_feed_id: departure.trip_feed_id,

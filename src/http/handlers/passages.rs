@@ -6,7 +6,7 @@ use laravel::time::tz::TimeZone;
 use laravel::validation::invalid;
 use serde::Serialize;
 
-use crate::models::{Passage, PassageOrigin, PassageStatus, Prediction, Stop, Trigger, TripRef};
+use crate::models::{Network, Passage, PassageOrigin, PassageStatus, Prediction, Stop, Trigger, TripRef};
 use crate::services::mobilibus::{DepartureStatus, Mobilibus, TIMEZONE};
 
 const PER_PAGE: u64 = 25;
@@ -247,7 +247,7 @@ async fn closest_trip(
     }
 
     let candidates = mobilibus
-        .departures(stop, Trigger::Adhoc)
+        .departures(stop, Network::Sim, Trigger::Adhoc)
         .await?
         .into_iter()
         .filter(|departure| departure.route_short_name == route_short_name)

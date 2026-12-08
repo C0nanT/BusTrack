@@ -171,14 +171,14 @@ async fn a_failed_call_shows_the_banner_with_the_last_successful_time(app: Appli
     app.get("/")
         .await
         .assert_inertia()
-        .equals("stops.0.sourceFailure", serde_json::Value::Null);
+        .has_count("stops.0.sourceFailures", 0);
 
     app.travel(1.minute());
     app.get("/")
         .await
         .assert_inertia()
         .has_count("stops.0.arrivals", 0)
-        .equals("stops.0.sourceFailure.lastSuccessAt", "09:35");
+        .equals("stops.0.sourceFailures.0.lastSuccessAt", "09:35");
 }
 
 #[laravel::test]

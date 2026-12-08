@@ -128,6 +128,7 @@ impl Passage {
             .filter(col("passages.status").eq(PassageStatus::Passed));
         let predictions = Prediction::query()
             .filter(Prediction::stop_id.eq(stop.id))
+            .filter(Prediction::network.eq(Network::Sim))
             .filter(Prediction::observed_at.ge(since.timestamp()))
             .filter(Prediction::operating_on.is_not_null())
             .filter(!db::exists(passed))
@@ -140,7 +141,7 @@ impl Passage {
             .filter(Passage::operating_on.ge(since.date().yesterday()?))
             .get()
             .await?;
-        let latest = SourceRequest::latest_success_for(stop).await?;
+        let latest = SourceRequest::latest_success_for(stop, Network::Sim).await?;
 
         let mut trips: BTreeMap<(&str, Date), Vec<&Prediction>> = BTreeMap::new();
         for prediction in &predictions {

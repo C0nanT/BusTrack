@@ -51,17 +51,19 @@ pub struct SourceRequest {
 }
 
 impl SourceRequest {
-    pub async fn latest_for(stop: &Stop) -> laravel::Result<Option<SourceRequest>> {
+    pub async fn latest_for(stop: &Stop, network: Network) -> laravel::Result<Option<SourceRequest>> {
         SourceRequest::query()
             .filter(SourceRequest::stop_id.eq(stop.id))
+            .filter(SourceRequest::network.eq(network))
             .order_by(SourceRequest::started_at.desc())
             .first()
             .await
     }
 
-    pub async fn latest_success_for(stop: &Stop) -> laravel::Result<Option<SourceRequest>> {
+    pub async fn latest_success_for(stop: &Stop, network: Network) -> laravel::Result<Option<SourceRequest>> {
         SourceRequest::query()
             .filter(SourceRequest::stop_id.eq(stop.id))
+            .filter(SourceRequest::network.eq(network))
             .filter(SourceRequest::outcome.eq(Outcome::Success))
             .order_by(SourceRequest::started_at.desc())
             .first()

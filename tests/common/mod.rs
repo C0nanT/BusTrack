@@ -18,6 +18,11 @@ pub fn departures_920652() -> Value {
     fixture(include_str!("../fixtures/departures_332_920652.json"))
 }
 
+/// The real metropolitan board of stop 237 (stopId 28455621), captured on Tuesday 2026-12-08 at 16h51.
+pub fn departures_625_28455621() -> Value {
+    fixture(include_str!("../fixtures/departures_625_28455621.json"))
+}
+
 /// The real trip details of the 670 Monte Cristo trip, captured on Tuesday 2026-12-08.
 pub fn trip_details_3172899() -> Value {
     fixture(include_str!("../fixtures/trip_details_332_3172899.json"))

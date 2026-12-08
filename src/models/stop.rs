@@ -16,6 +16,13 @@ pub struct Stop {
     pub name: String,
     pub address: String,
     pub destination: String,
+    /// The metropolitan stop at the same place; without it the stop is SIM only.
+    pub metropolitan_stop_id: Option<i64>,
+    /// Most metropolitan stops have no public code.
+    pub metropolitan_code: Option<String>,
+    pub metropolitan_name: Option<String>,
+    /// Metropolitan headsigns are long, so they only need to contain this.
+    pub metropolitan_destination: Option<String>,
     /// Automatic collection runs until this moment; empty before the first visit.
     pub collecting_until: Option<Timestamp>,
     pub created_at: Timestamp,
@@ -28,8 +35,31 @@ impl Stop {
         Network::of_project(self.project_id).unwrap_or_default()
     }
 
-    pub fn heads_to(&self, headsign: &str) -> bool {
-        normalize(headsign) == normalize(&self.destination)
+    /// The networks queried for this stop: the SIM always, the metropolitan one when linked.
+    pub fn networks(&self) -> Vec<Network> {
+        let mut networks = vec![self.network()];
+        if self.metropolitan_stop_id.is_some() {
+            networks.push(Network::Metropolitan);
+        }
+        networks
+    }
+
+    /// The id the source knows this stop by in `network`; `None` when it has no stop there.
+    pub fn source_stop_id_on(&self, network: Network) -> Option<i64> {
+        match network {
+            Network::Sim => Some(self.source_stop_id),
+            Network::Metropolitan => self.metropolitan_stop_id,
+        }
+    }
+
+    /// The SIM wants the exact destination; metropolitan headsigns only have to contain theirs.
+    pub fn heads_to(&self, network: Network, headsign: &str) -> bool {
+        match network {
+            Network::Sim => normalize(headsign) == normalize(&self.destination),
+            Network::Metropolitan => {
+                normalize(headsign).contains(&normalize(self.metropolitan_destination.as_deref().unwrap_or_default()))
+            }
+        }
     }
 
     /// Whether automatic collection runs at `now`; it stops at `collecting_until`.
@@ -65,5 +95,17 @@ impl StopFactory {
             address: fake.street_address(),
             destination: "TICEN",
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalize;
+
+    #[test]
+    fn a_headsign_containing_the_destination_matches_regardless_of_accents_and_case() {
+        let headsign = normalize("Aririu/Florianópolis via Ponte do Imaruim");
+        assert!(headsign.contains(&normalize(" FLORIANOPOLIS ")));
+        assert!(!headsign.contains(&normalize("Palhoça")));
     }
 }
