@@ -37,20 +37,14 @@ interface Props {
 }
 
 export default function Index({ stops, map }: Props) {
-    const [trip, setTrip] = useState(map?.tripFeedId);
     const selected = map?.tripFeedId;
 
-    useEffect(() => setTrip(selected), [selected]);
-
-    usePoll(30_000, { only: ['stops', 'map'], data: trip ? { trip } : {} }, { keepAlive: true });
+    usePoll(30_000, { only: ['stops', 'map'], data: selected ? { trip: selected } : {} }, { keepAlive: true });
 
     const select = (tripFeedId: string) => {
-        if (tripFeedId === trip) {
-            return;
+        if (tripFeedId !== selected) {
+            router.reload({ only: ['map'], data: { trip: tripFeedId } });
         }
-
-        setTrip(tripFeedId);
-        router.reload({ only: ['map'], data: { trip: tripFeedId } });
     };
 
     return (
@@ -63,16 +57,14 @@ export default function Index({ stops, map }: Props) {
                     </header>
 
                     {map && (
-                        <div className="sticky top-0 z-10 -mx-4 bg-zinc-50 px-4 py-2 md:static md:order-2 md:mx-0 md:p-0">
-                            <div className="md:sticky md:top-4">
-                                <MapPanel map={map} />
-                            </div>
+                        <div className="sticky top-0 z-10 -mx-4 bg-zinc-50 px-4 py-2 md:top-4 md:order-2 md:mx-0 md:self-start md:p-0">
+                            <MapPanel map={map} />
                         </div>
                     )}
 
                     <div className="flex flex-col gap-6 md:order-1">
                         {stops.map((stop) => (
-                            <StopBoard key={stop.id} stop={stop} selected={trip} onSelect={select} />
+                            <StopBoard key={stop.id} stop={stop} selected={selected} onSelect={select} />
                         ))}
 
                         <nav className="flex flex-wrap gap-x-2">
@@ -109,7 +101,11 @@ function MapPanel({ map }: { map: TripMap }) {
                     </Suspense>
                 )}
             </div>
-            {map.bus === null && <p className="text-sm text-zinc-500">sem posição: horário de tabela</p>}
+            {map.bus === null && (
+                <p className="text-sm text-zinc-500">
+                    {map.live ? 'posição do ônibus indisponível' : 'sem posição: horário de tabela'}
+                </p>
+            )}
         </div>
     );
 }
@@ -123,8 +119,6 @@ function StopBoard({
     selected: string | undefined;
     onSelect: (tripFeedId: string) => void;
 }) {
-    const [next, ...later] = stop.arrivals;
-
     const hide = (routeShortName: string) =>
         router.post(`/stops/${stop.id}/hidden-routes`, { route_short_name: routeShortName }, { preserveScroll: true });
 
@@ -150,24 +144,15 @@ function StopBoard({
                 </p>
             )}
 
-            {next === undefined ? (
+            {stop.arrivals.length === 0 ? (
                 <p className="rounded-lg bg-white p-4 text-sm text-zinc-500 shadow-sm">Nenhum ônibus previsto.</p>
             ) : (
                 <ol className="flex flex-col gap-2">
-                    <li>
-                        <ArrivalCard
-                            arrival={next}
-                            highlighted
-                            selected={next.tripFeedId === selected}
-                            onSelect={() => onSelect(next.tripFeedId)}
-                            onHide={() => hide(next.routeShortName)}
-                            onPassed={() => passed(next.tripFeedId)}
-                        />
-                    </li>
-                    {later.map((arrival) => (
+                    {stop.arrivals.map((arrival, index) => (
                         <li key={arrival.tripFeedId}>
                             <ArrivalCard
                                 arrival={arrival}
+                                highlighted={index === 0}
                                 selected={arrival.tripFeedId === selected}
                                 onSelect={() => onSelect(arrival.tripFeedId)}
                                 onHide={() => hide(arrival.routeShortName)}

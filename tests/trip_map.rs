@@ -61,6 +61,7 @@ async fn a_trip_whose_vehicle_is_not_in_the_details_has_no_bus(app: Application)
         .await
         .assert_inertia()
         .equals("map.tripFeedId", LATER_LIVE_TRIP)
+        .equals("map.live", true)
         .equals("map.bus", Value::Null)
         .has_count("map.path", 240);
 }
@@ -77,6 +78,7 @@ async fn a_scheduled_trip_has_no_bus(app: Application) {
         .await
         .assert_inertia()
         .equals("map.tripFeedId", SCHEDULED_TRIP)
+        .equals("map.live", false)
         .equals("map.bus", Value::Null)
         .has_count("map.path", 240);
 }
@@ -170,6 +172,40 @@ async fn a_failed_trip_details_call_puts_the_map_in_error_and_keeps_the_list(app
         .count()
         .await?;
     assert_eq!(failures, 2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_failed_trip_details_call_is_reused_for_thirty_seconds(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::initial_stop).await;
+    let http = client::fake()
+        .with("mobilibus.com/api/departures*", departures_920652())
+        .with(
+            "mobilibus.com/api/trip-details*",
+            client::sequence()
+                .push(client::response().status(503))
+                .push(trip_details_with_live_bus()),
+        );
+    app.travel_to(monday("09:35:06"));
+    let trip_details_calls = || {
+        http.sent()
+            .iter()
+            .filter(|request| request.url().contains("mobilibus.com/api/trip-details"))
+            .count()
+    };
+
+    app.get("/").await.assert_inertia().equals("map.failed", true);
+    app.travel(20.seconds());
+    app.get("/").await.assert_inertia().equals("map.failed", true);
+
+    assert_eq!(trip_details_calls(), 1);
+    let recorded = SourceRequest::query().filter(SourceRequest::endpoint.like("%trip-details%"));
+    assert_eq!(recorded.count().await?, 1);
+
+    app.travel(11.seconds());
+    app.get("/").await.assert_inertia().equals("map.failed", false);
+    assert_eq!(trip_details_calls(), 2);
 
     Ok(())
 }

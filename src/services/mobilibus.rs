@@ -64,6 +64,7 @@ pub struct TripDetails {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TripStop {
     pub stop_id: i64,
     pub lat: f64,
@@ -71,11 +72,13 @@ pub struct TripStop {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TripVehicle {
     pub vehicle_id: String,
     pub lat: f64,
     pub lng: f64,
     pub heading: i32,
+    #[serde(rename = "positionTime", with = "local_time")]
     pub position_at: Timestamp,
 }
 
@@ -90,6 +93,12 @@ struct RecentQuery {
     request_id: i64,
     trigger: Trigger,
     departures: Vec<Departure>,
+}
+
+/// What the source last said about a trip, which is nothing when it failed.
+#[derive(Serialize, Deserialize)]
+struct RecentTripDetails {
+    details: Option<TripDetails>,
 }
 
 impl Mobilibus {
@@ -149,25 +158,23 @@ impl Mobilibus {
         Ok(recent.departures)
     }
 
-    /// Details of a trip, reusing a successful query made in the last 30 seconds; `None` when the source failed.
+    /// Details of a trip, reusing the last answer for 30 seconds, a failure included; `None` when the source failed.
     pub async fn trip_details(&self, project_id: i32, trip_id: i64) -> laravel::Result<Option<TripDetails>> {
-        let key = format!("trip-details:{trip_id}");
-        if let Some(details) = cache::get::<TripDetails>(&key).await? {
-            return Ok(Some(details));
+        let key = format!("trip-details:{project_id}:{trip_id}");
+        if let Some(recent) = cache::get::<RecentTripDetails>(&key).await? {
+            return Ok(recent.details);
         }
 
         let query = [("project_id", project_id.to_string()), ("trip_id", trip_id.to_string())];
-        let (_, raw) = self
-            .call::<RawTripDetails>(None, Trigger::Adhoc, TRIP_DETAILS_ENDPOINT, query)
+        let (_, wire) = self
+            .call::<WireTripDetails>(None, Trigger::Adhoc, TRIP_DETAILS_ENDPOINT, query)
             .await?;
-        let Some(raw) = raw else {
-            return Ok(None);
+        let recent = RecentTripDetails {
+            details: wire.map(WireTripDetails::into_details),
         };
+        cache::put(&key, &recent, 30.seconds()).await?;
 
-        let details = raw.into_details()?;
-        cache::put(&key, &details, 30.seconds()).await?;
-
-        Ok(Some(details))
+        Ok(recent.details)
     }
 
     /// Departures of a stop that is not registered yet; `None` when the source failed.
@@ -269,7 +276,7 @@ trait Answer: DeserializeOwned {
 
 impl Answer for Vec<FoundStop> {}
 
-impl Answer for RawTripDetails {}
+impl Answer for WireTripDetails {}
 
 impl Answer for Board {
     fn trips_count(&self) -> Option<i32> {
@@ -404,6 +411,7 @@ struct Board {
 #[serde(rename_all = "camelCase")]
 struct Trip {
     trip_id: i64,
+    #[serde(default)]
     color: String,
     headsign: String,
     short_name: String,
@@ -424,66 +432,41 @@ struct RawDeparture {
 }
 
 #[derive(Deserialize)]
-struct RawTripDetails {
+struct WireTripDetails {
     shape: String,
-    stops: Vec<RawTripStop>,
-    vehicles: Vec<RawVehicle>,
+    stops: Vec<TripStop>,
+    vehicles: Vec<TripVehicle>,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct RawTripStop {
-    stop_id: i64,
-    lat: f64,
-    lng: f64,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct RawVehicle {
-    vehicle_id: String,
-    position_time: String,
-    lat: f64,
-    lng: f64,
-    heading: i32,
-}
-
-impl RawTripDetails {
-    fn into_details(self) -> laravel::Result<TripDetails> {
-        let vehicles = self
-            .vehicles
-            .into_iter()
-            .map(|vehicle| {
-                Ok(TripVehicle {
-                    position_at: local_position_time(&vehicle.position_time)?,
-                    vehicle_id: vehicle.vehicle_id,
-                    lat: vehicle.lat,
-                    lng: vehicle.lng,
-                    heading: vehicle.heading,
-                })
-            })
-            .collect::<laravel::Result<_>>()?;
-
-        Ok(TripDetails {
+impl WireTripDetails {
+    fn into_details(self) -> TripDetails {
+        TripDetails {
             path: decode_polyline(&self.shape),
-            stops: self
-                .stops
-                .into_iter()
-                .map(|stop| TripStop {
-                    stop_id: stop.stop_id,
-                    lat: stop.lat,
-                    lng: stop.lng,
-                })
-                .collect(),
-            vehicles,
-        })
+            stops: self.stops,
+            vehicles: self.vehicles,
+        }
     }
 }
 
 /// The source marks the position time with a `Z` but it is São Paulo wall-clock time, not UTC.
-fn local_position_time(text: &str) -> laravel::Result<Timestamp> {
-    let local: laravel::time::civil::DateTime = text.trim_end_matches('Z').parse()?;
-    Ok(local.in_tz(TIMEZONE)?.timestamp())
+mod local_time {
+    use laravel::time::civil::DateTime;
+    use laravel::time::{Dates, Timestamp};
+    use serde::de::Error;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    use super::TIMEZONE;
+
+    pub fn serialize<S: Serializer>(time: &Timestamp, serializer: S) -> Result<S::Ok, S::Error> {
+        let local = time.in_tz(TIMEZONE).map_err(serde::ser::Error::custom)?;
+        serializer.serialize_str(&local.format("%Y-%m-%dT%H:%M:%S"))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Timestamp, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        let local: DateTime = text.trim_end_matches('Z').parse().map_err(D::Error::custom)?;
+        Ok(local.in_tz(TIMEZONE).map_err(D::Error::custom)?.timestamp())
+    }
 }
 
 /// Decodes a Google-format encoded polyline (precision 5) into `[lat, lng]` points.

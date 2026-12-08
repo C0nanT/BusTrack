@@ -6,6 +6,8 @@ import { CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMa
 
 import type { TripMap as TripMapData } from '../types';
 
+const DEFAULT_COLOR = '#2563eb';
+
 const busIcon = (color: string, heading: number) =>
     L.divIcon({
         className: '',
@@ -39,13 +41,15 @@ function FitTrip({ map }: { map: TripMapData }) {
 }
 
 export default function TripMap({ map }: { map: TripMapData }) {
+    const color = map.color || DEFAULT_COLOR;
+
     return (
-        <MapContainer center={[-23.55, -46.63]} zoom={13} className="h-full w-full">
+        <MapContainer center={[-27.59, -48.55]} zoom={13} className="h-full w-full">
             <TileLayer
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
                 url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
-            {map.path.length > 0 && <Polyline positions={map.path} pathOptions={{ color: map.color, weight: 5 }} />}
+            {map.path.length > 0 && <Polyline positions={map.path} pathOptions={{ color, weight: 5 }} />}
             {map.stop && (
                 <CircleMarker
                     center={[map.stop.lat, map.stop.lng]}
@@ -54,7 +58,7 @@ export default function TripMap({ map }: { map: TripMapData }) {
                 />
             )}
             {map.bus && (
-                <Marker position={[map.bus.lat, map.bus.lng]} icon={busIcon(map.color, map.bus.heading)}>
+                <Marker position={[map.bus.lat, map.bus.lng]} icon={busIcon(color, map.bus.heading)}>
                     <Tooltip direction="top" offset={[0, -12]} permanent>
                         há {map.bus.ageSeconds} s
                     </Tooltip>

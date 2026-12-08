@@ -3,7 +3,7 @@ mod common;
 use app::console::collect_departures;
 use app::models::{FailureReason, Outcome, Prediction, SourceRequest, Stop, Trigger};
 use app::seeders;
-use common::{departures_920652, departures_calls, sao_paulo, trip_details_3172899};
+use common::{departures_920652, departures_calls, fake_source, sao_paulo};
 use laravel::http::client;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -75,9 +75,7 @@ async fn collects_on_a_weekday_inside_the_window(app: Application) -> laravel::R
 #[laravel::test]
 async fn does_not_collect_on_saturday(app: Application) -> laravel::Result<()> {
     app.seed(seeders::initial_stop).await;
-    let http = client::fake()
-        .with("mobilibus.com/api/departures*", departures_920652())
-        .with("mobilibus.com/api/trip-details*", trip_details_3172899());
+    let http = fake_source();
     app.travel_to(sao_paulo("2026-12-12T11:05:00"));
 
     collect_departures().await?;
@@ -92,9 +90,7 @@ async fn does_not_collect_on_saturday(app: Application) -> laravel::Result<()> {
 #[laravel::test]
 async fn does_not_collect_after_the_window(app: Application) -> laravel::Result<()> {
     app.seed(seeders::initial_stop).await;
-    let http = client::fake()
-        .with("mobilibus.com/api/departures*", departures_920652())
-        .with("mobilibus.com/api/trip-details*", trip_details_3172899());
+    let http = fake_source();
     app.travel_to(sao_paulo(&format!("{TUESDAY}T13:00:00")));
 
     collect_departures().await?;
@@ -108,9 +104,7 @@ async fn does_not_collect_after_the_window(app: Application) -> laravel::Result<
 #[laravel::test]
 async fn the_window_includes_its_start_and_excludes_its_end(app: Application) -> laravel::Result<()> {
     app.seed(seeders::initial_stop).await;
-    let http = client::fake()
-        .with("mobilibus.com/api/departures*", departures_920652())
-        .with("mobilibus.com/api/trip-details*", trip_details_3172899());
+    let http = fake_source();
 
     app.travel_to(sao_paulo(&format!("{TUESDAY}T11:00:00")));
     collect_departures().await?;
@@ -130,9 +124,7 @@ async fn the_window_includes_its_start_and_excludes_its_end(app: Application) ->
 #[laravel::test]
 async fn opening_the_page_records_adhoc_predictions(app: Application) -> laravel::Result<()> {
     app.seed(seeders::initial_stop).await;
-    let _http = client::fake()
-        .with("mobilibus.com/api/departures*", departures_920652())
-        .with("mobilibus.com/api/trip-details*", trip_details_3172899());
+    let _http = fake_source();
     app.travel_to(sao_paulo(&format!("{TUESDAY}T15:00:00")));
 
     app.get("/").await.assert_ok();
@@ -153,9 +145,7 @@ async fn the_task_records_a_query_reused_from_the_page_as_automatic_predictions(
     app: Application,
 ) -> laravel::Result<()> {
     app.seed(seeders::initial_stop).await;
-    let http = client::fake()
-        .with("mobilibus.com/api/departures*", departures_920652())
-        .with("mobilibus.com/api/trip-details*", trip_details_3172899());
+    let http = fake_source();
     app.travel_to(sao_paulo(&format!("{TUESDAY}T11:05:00")));
 
     app.get("/").await.assert_ok();
@@ -163,18 +153,9 @@ async fn the_task_records_a_query_reused_from_the_page_as_automatic_predictions(
     collect_departures().await?;
 
     assert_eq!(departures_calls(&http), 1);
-    let request = SourceRequest::query()
-        .filter(SourceRequest::endpoint.like("%/departures%"))
-        .first()
-        .await?
-        .unwrap();
-    assert_eq!(
-        SourceRequest::query()
-            .filter(SourceRequest::endpoint.like("%/departures%"))
-            .count()
-            .await?,
-        1
-    );
+    let departures_requests = || SourceRequest::query().filter(SourceRequest::endpoint.like("%/departures%"));
+    let request = departures_requests().first().await?.unwrap();
+    assert_eq!(departures_requests().count().await?, 1);
     assert_eq!(request.trigger, Trigger::Adhoc);
     let automatic = Prediction::query()
         .filter(Prediction::trigger.eq(Trigger::Automatic))
@@ -204,9 +185,7 @@ async fn the_task_records_a_query_reused_from_the_page_as_automatic_predictions(
 #[laravel::test]
 async fn the_page_reusing_a_recent_query_records_nothing_new(app: Application) -> laravel::Result<()> {
     app.seed(seeders::initial_stop).await;
-    let http = client::fake()
-        .with("mobilibus.com/api/departures*", departures_920652())
-        .with("mobilibus.com/api/trip-details*", trip_details_3172899());
+    let http = fake_source();
     app.travel_to(sao_paulo(&format!("{TUESDAY}T11:05:00")));
 
     collect_departures().await?;
