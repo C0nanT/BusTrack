@@ -1,5 +1,6 @@
 import type { Network } from '../../types';
 import NetworkBadge from '../NetworkBadge';
+import { tableScroll, usePages } from '../usePages';
 import { routeKey } from './routes';
 import { FiguresCells, FiguresHeaders, type Figures } from './Figures';
 
@@ -10,10 +11,12 @@ export type Slot = Figures & {
 };
 
 export default function SlotsTable({ slots }: { slots: Slot[] }) {
+    const { shown, pager } = usePages(slots);
+
     return (
         <section className="flex flex-col gap-2">
             <h2 className="text-base font-semibold">Por faixa de 15 minutos</h2>
-            <div className="overflow-x-auto rounded-xl bg-white shadow-sm">
+            <div className={`${tableScroll} rounded-xl bg-white shadow-sm`}>
                 <table className="w-full min-w-max text-sm">
                     <caption className="sr-only">Atraso por linha e faixa do horário de tabela</caption>
                     <thead>
@@ -24,7 +27,7 @@ export default function SlotsTable({ slots }: { slots: Slot[] }) {
                         </tr>
                     </thead>
                     <tbody>
-                        {slots.map((slot) => (
+                        {shown.map((slot) => (
                             <tr
                                 key={`${routeKey(slot)}-${slot.startsAt}`}
                                 className="border-b border-zinc-100 last:border-0"
@@ -40,6 +43,7 @@ export default function SlotsTable({ slots }: { slots: Slot[] }) {
                     </tbody>
                 </table>
             </div>
+            {pager}
         </section>
     );
 }

@@ -1,6 +1,7 @@
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 import type { Network } from '../../types';
+import { tableScroll, usePages } from '../usePages';
 import { minutes } from './format';
 import { routeKey, routeLabel, type RouteOption } from './routes';
 
@@ -25,6 +26,7 @@ function weekLabel(weekStart: string) {
 }
 
 export default function WeeklyChart({ weekly, routes }: { weekly: WeekRoute[]; routes: RouteOption[] }) {
+    const { shown: weeklyPage, pager: weeklyPager } = usePages(weekly);
     const shown = routes.filter((option) => weekly.some((entry) => routeKey(entry) === routeKey(option)));
     const colorOf = (option: RouteOption) =>
         SERIES[routes.findIndex((candidate) => routeKey(candidate) === routeKey(option)) % SERIES.length];
@@ -106,7 +108,7 @@ export default function WeeklyChart({ weekly, routes }: { weekly: WeekRoute[]; r
                 <summary className="min-h-11 rounded-lg px-2 py-2 text-zinc-600 hover:bg-zinc-100">
                     Ver como tabela
                 </summary>
-                <div className="overflow-x-auto">
+                <div className={tableScroll}>
                     <table className="w-full min-w-max">
                         <caption className="sr-only">Atraso mediano por semana e linha, em minutos</caption>
                         <thead>
@@ -118,7 +120,7 @@ export default function WeeklyChart({ weekly, routes }: { weekly: WeekRoute[]; r
                             </tr>
                         </thead>
                         <tbody>
-                            {weekly.map((entry) => (
+                            {weeklyPage.map((entry) => (
                                 <tr
                                     key={entry.weekStart + routeKey(entry)}
                                     className="border-b border-zinc-100 last:border-0"
@@ -134,6 +136,7 @@ export default function WeeklyChart({ weekly, routes }: { weekly: WeekRoute[]; r
                         </tbody>
                     </table>
                 </div>
+                {weeklyPager}
             </details>
         </section>
     );

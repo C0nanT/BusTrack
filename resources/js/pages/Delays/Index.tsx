@@ -5,6 +5,7 @@ import type { WeekRoute } from '../../components/delays/WeeklyChart';
 import { FiguresCells, FiguresHeaders, type Figures } from '../../components/delays/Figures';
 import LiveReliability, { type LiveReliabilityData } from '../../components/delays/LiveReliability';
 import SlotsTable, { type Slot } from '../../components/delays/SlotsTable';
+import { tableScroll, usePages } from '../../components/usePages';
 import { DateInput } from '../../components/fields';
 import Page from '../../components/Page';
 import type { Network } from '../../types';
@@ -123,34 +124,39 @@ export default function Index({ stops, routes, filters, summary, liveReliability
 }
 
 function SummaryTable({ summary }: { summary: RouteSummary[] }) {
+    const { shown, pager } = usePages(summary);
+
     return (
-        <div className={`overflow-x-auto ${card}`}>
-            <table className="w-full min-w-max text-sm">
-                <caption className="sr-only">Atraso por linha, em minutos</caption>
-                <thead>
-                    <tr className="border-b border-zinc-200 text-left text-zinc-500">
-                        <th className="px-3 py-2 font-medium">Linha</th>
-                        <FiguresHeaders />
-                        <th className="px-3 py-2 text-right font-medium">Sem tabela</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {summary.map((row) => (
-                        <tr key={routeKey(row)} className="border-b border-zinc-100 last:border-0">
-                            <th className="px-3 py-2 text-left font-semibold">
-                                {row.route}
-                                {row.network === 'metropolitan' && (
-                                    <span className="ml-1 rounded bg-zinc-100 px-1 text-xs font-normal text-zinc-500">
-                                        metropolitana
-                                    </span>
-                                )}
-                            </th>
-                            <FiguresCells figures={row} />
-                            <td className="px-3 py-2 text-right tabular-nums">{row.withoutTimetable}</td>
+        <div className="flex flex-col gap-2">
+            <div className={`${tableScroll} ${card}`}>
+                <table className="w-full min-w-max text-sm">
+                    <caption className="sr-only">Atraso por linha, em minutos</caption>
+                    <thead>
+                        <tr className="border-b border-zinc-200 text-left text-zinc-500">
+                            <th className="px-3 py-2 font-medium">Linha</th>
+                            <FiguresHeaders />
+                            <th className="px-3 py-2 text-right font-medium">Sem tabela</th>
                         </tr>
-                    ))}
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        {shown.map((row) => (
+                            <tr key={routeKey(row)} className="border-b border-zinc-100 last:border-0">
+                                <th className="px-3 py-2 text-left font-semibold">
+                                    {row.route}
+                                    {row.network === 'metropolitan' && (
+                                        <span className="ml-1 rounded bg-zinc-100 px-1 text-xs font-normal text-zinc-500">
+                                            metropolitana
+                                        </span>
+                                    )}
+                                </th>
+                                <FiguresCells figures={row} />
+                                <td className="px-3 py-2 text-right tabular-nums">{row.withoutTimetable}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+            {pager}
         </div>
     );
 }
