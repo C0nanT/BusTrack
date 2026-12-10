@@ -50,20 +50,3 @@ export const tripKey = (network: Network, tripFeedId: string) => `${network}:${t
 export type Network = 'sim' | 'metropolitan';
 
 export type PassageStatus = 'passed' | 'not_passed' | 'no_data';
-
-export interface StopForm {
-    id: number;
-    code: string;
-    name: string;
-    address: string;
-    destination: string;
-    /** Automatic collection runs until then; null before the first visit to the arrivals page. */
-    collectingUntil: string | null;
-    /** Null for stops registered before the position was kept, until their first edit. */
-    lat: number | null;
-    lng: number | null;
-    metropolitanStopId: number | null;
-    metropolitanCode: string | null;
-    metropolitanName: string | null;
-    metropolitanDestination: string | null;
-}

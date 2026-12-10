@@ -103,7 +103,9 @@ export default function WeeklyChart({ weekly, routes }: { weekly: WeekRoute[]; r
             </div>
 
             <details className="text-sm">
-                <summary className="min-h-11 cursor-pointer py-2 text-zinc-600">Ver como tabela</summary>
+                <summary className="min-h-11 rounded-lg px-2 py-2 text-zinc-600 hover:bg-zinc-100">
+                    Ver como tabela
+                </summary>
                 <div className="overflow-x-auto">
                     <table className="w-full min-w-max">
                         <caption className="sr-only">Atraso mediano por semana e linha, em minutos</caption>

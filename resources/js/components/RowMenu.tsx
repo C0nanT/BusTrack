@@ -45,7 +45,7 @@ export default function RowMenu({ actions, label = 'Ações' }: { actions: RowAc
                 aria-haspopup="menu"
                 aria-expanded={open}
                 onClick={() => setOpen(!open)}
-                className="min-h-11 w-11 text-xl text-zinc-400 hover:text-zinc-700"
+                className="min-h-11 w-11 rounded-lg text-xl text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
             >
                 ⋯
             </button>
@@ -55,8 +55,8 @@ export default function RowMenu({ actions, label = 'Ações' }: { actions: RowAc
                     className="absolute right-1 top-full z-20 -mt-2 flex min-w-48 flex-col rounded-lg bg-white p-1 text-sm shadow-xl ring-1 ring-zinc-200"
                 >
                     {actions.map((action) => {
-                        const className = `flex min-h-11 items-center rounded px-4 text-left hover:bg-zinc-100 ${
-                            action.danger ? 'text-red-600' : ''
+                        const className = `flex min-h-11 items-center rounded px-4 text-left ${
+                            action.danger ? 'text-red-600 hover:bg-red-50' : 'hover:bg-zinc-100'
                         }`;
 
                         return action.href ? (

@@ -1,8 +1,9 @@
 import { router } from '@inertiajs/react';
 
 import NavLink from '../../components/NavLink';
+import { DateInput } from '../../components/fields';
 import Page from '../../components/Page';
-import { card, empty, field, label, list, meta, row } from '../../components/styles';
+import { card, empty, select, label, list, meta, row } from '../../components/styles';
 import type { Paginated } from '../../types';
 
 interface Row {
@@ -68,19 +69,14 @@ export default function Index({ requests, stops, filters }: Props) {
                 <div className="grid grid-cols-2 gap-3">
                     <label className={label}>
                         Dia
-                        <input
-                            type="date"
-                            value={filters.day ?? ''}
-                            onChange={(e) => filter({ day: e.target.value || null })}
-                            className={field}
-                        />
+                        <DateInput value={filters.day ?? ''} onChange={(day) => filter({ day: day || null })} />
                     </label>
                     <label className={label}>
                         Ponto
                         <select
                             value={filters.stop ?? ''}
                             onChange={(e) => filter({ stop: e.target.value ? Number(e.target.value) : null })}
-                            className={field}
+                            className={select}
                         >
                             <option value="">Todos</option>
                             {stops.map((stop) => (
@@ -96,7 +92,7 @@ export default function Index({ requests, stops, filters }: Props) {
                     <select
                         value={filters.network ?? ''}
                         onChange={(e) => filter({ network: (e.target.value || null) as Props['filters']['network'] })}
-                        className={field}
+                        className={select}
                     >
                         <option value="">Todas</option>
                         <option value="sim">SIM</option>

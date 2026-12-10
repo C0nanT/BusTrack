@@ -1,3 +1,4 @@
+use laravel::db::Json;
 use laravel::model::{Faker, IntoCreate, create, factory, model, update};
 use laravel::str::Str;
 use laravel::time::{Dates, Timestamp, ToSpan};
@@ -16,6 +17,9 @@ pub struct Stop {
     pub name: String,
     pub address: String,
     pub destination: String,
+    /// More SIM headsigns followed besides `destination`.
+    #[default]
+    pub other_destinations: Json<Vec<String>>,
     /// Empty for stops registered before the position was kept.
     pub lat: Option<f64>,
     pub lng: Option<f64>,
@@ -55,14 +59,21 @@ impl Stop {
         }
     }
 
-    /// The SIM wants the exact destination; metropolitan headsigns only have to contain theirs.
+    /// The SIM wants one of the exact destinations; metropolitan headsigns only have to contain theirs.
     pub fn heads_to(&self, network: Network, headsign: &str) -> bool {
         match network {
-            Network::Sim => normalize(headsign) == normalize(&self.destination),
+            Network::Sim => self
+                .destinations()
+                .any(|destination| normalize(headsign) == normalize(destination)),
             Network::Metropolitan => {
                 normalize(headsign).contains(&normalize(self.metropolitan_destination.as_deref().unwrap_or_default()))
             }
         }
+    }
+
+    /// The SIM headsigns this stop follows, the main destination first.
+    pub fn destinations(&self) -> impl Iterator<Item = &String> {
+        std::iter::once(&self.destination).chain(self.other_destinations.iter())
     }
 
     /// Whether automatic collection runs at `now`; it stops at `collecting_until`.

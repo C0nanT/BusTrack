@@ -12,83 +12,11 @@ use crate::models::{FailureReason, Network, Outcome, Prediction, SourceRequest, 
 
 pub const TIMEZONE: &str = "America/Sao_Paulo";
 const ENDPOINT: &str = "https://mobilibus.com/api/departures";
-const STOPS_ENDPOINT: &str = "https://mobilibus.com/api/stops";
 const TRIP_DETAILS_ENDPOINT: &str = "https://mobilibus.com/api/trip-details";
-
-/// Map tiles (zoom 14 indices) around the city centre, scanned to find a stop by its code.
-const TILE_COLUMNS: std::ops::RangeInclusive<u32> = 5978..=5981;
-const TILE_ROWS: std::ops::RangeInclusive<u32> = 9497..=9500;
-/// Tiles around Florianópolis anyone may ask for, so the map can't be used to crawl the whole source.
-const CITY_COLUMNS: std::ops::RangeInclusive<u32> = 5975..=5995;
-const CITY_ROWS: std::ops::RangeInclusive<u32> = 9485..=9515;
-
-/// A zoom 14 map tile as `(column, row)`.
-pub type Tile = (u32, u32);
-
-pub fn in_city((column, row): Tile) -> bool {
-    CITY_COLUMNS.contains(&column) && CITY_ROWS.contains(&row)
-}
-/// The API wants the map zoom, while the tile indices are computed two zoom levels lower.
-const MAP_ZOOM: u32 = 16;
-const TILE_ZOOM: u32 = 14;
 
 const REUSE_SECONDS: i64 = 30;
 /// When the passenger asks for fresh data. The source's CDN keeps its answers for about this long.
 const FRESH_REUSE_SECONDS: i64 = 15;
-
-/// A stop found on the map by its public code.
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct FoundStop {
-    pub stop_id: i64,
-    pub code: Option<String>,
-    pub name: String,
-    pub address: String,
-    pub lat: f64,
-    pub lng: f64,
-}
-
-/// A stop standing close to a point, with the distance in metres.
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct NearbyStop {
-    #[serde(flatten)]
-    pub stop: FoundStop,
-    pub distance: u32,
-}
-
-/// The zoom 14 tiles covering the square of `metres` around a point; a point near a tile edge reaches into its neighbour.
-pub fn tiles_around((lat, lng): (f64, f64), metres: f64) -> Vec<Tile> {
-    let dlat = (metres / EARTH_RADIUS_METRES).to_degrees();
-    let dlng = dlat / lat.to_radians().cos();
-    let (west, south) = tile_of(lat - dlat, lng - dlng);
-    let (east, north) = tile_of(lat + dlat, lng + dlng);
-    // Tile rows grow southwards.
-    let (columns, rows) = (west..=east, north..=south);
-
-    columns
-        .flat_map(|column| rows.clone().map(move |row| (column, row)))
-        .collect()
-}
-
-pub fn tile_of(lat: f64, lng: f64) -> Tile {
-    let tiles = f64::from(1u32 << TILE_ZOOM);
-    let column = (lng + 180.0) / 360.0 * tiles;
-    let rad = lat.to_radians();
-    let row = (1.0 - (rad.tan() + 1.0 / rad.cos()).ln() / std::f64::consts::PI) / 2.0 * tiles;
-
-    (column as u32, row as u32)
-}
-
-const EARTH_RADIUS_METRES: f64 = 6_371_000.0;
-
-/// Haversine distance.
-pub fn distance_metres((lat1, lng1): (f64, f64), (lat2, lng2): (f64, f64)) -> f64 {
-    let (dlat, dlng) = ((lat2 - lat1).to_radians(), (lng2 - lng1).to_radians());
-    let a = (dlat / 2.0).sin().powi(2) + lat1.to_radians().cos() * lat2.to_radians().cos() * (dlng / 2.0).sin().powi(2);
-
-    2.0 * EARTH_RADIUS_METRES * a.sqrt().asin()
-}
 
 /// A predicted arrival of one scheduled trip at a stop.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -175,13 +103,6 @@ struct RecentQuery {
     fetched_at: Timestamp,
     request_id: i64,
     trigger: Trigger,
-    departures: Vec<Departure>,
-}
-
-/// A preview of a stop that is not registered, kept for 30 seconds.
-#[derive(Serialize, Deserialize)]
-struct RecentPreview {
-    fetched_at: Timestamp,
     departures: Vec<Departure>,
 }
 
@@ -293,121 +214,6 @@ impl Mobilibus {
         Ok(recent.details)
     }
 
-    /// Departures of a stop that is not registered yet, reusing a recent answer; `None` when the source failed.
-    pub async fn preview_departures(
-        &self,
-        network: Network,
-        source_stop_id: i64,
-    ) -> laravel::Result<Option<Vec<Departure>>> {
-        let key = format!("preview-departures:{}:{source_stop_id}", network.project_id());
-        if let Some(recent) = cache::get::<RecentPreview>(&key).await?
-            && self.reuses(recent.fetched_at)
-        {
-            return Ok(Some(recent.departures));
-        }
-
-        let (_, board) = self
-            .call(
-                None,
-                network,
-                Trigger::Adhoc,
-                ENDPOINT,
-                board_query(network, source_stop_id),
-            )
-            .await?;
-
-        let Some(board) = board else {
-            return Ok(None);
-        };
-        let departures = departures_from(network, board)?;
-        let recent = RecentPreview {
-            fetched_at: laravel::now().timestamp(),
-            departures,
-        };
-        cache::put(&key, &recent, REUSE_SECONDS.seconds()).await?;
-
-        Ok(Some(recent.departures))
-    }
-
-    /// The stops on one zoom 14 map tile, kept for a day; `None` when the source failed.
-    pub async fn tile_stops(&self, network: Network, column: u32, row: u32) -> laravel::Result<Option<Vec<FoundStop>>> {
-        let project_id = network.project_id();
-        let key = format!("stop-tile:{project_id}:{column}:{row}");
-        if let Some(stops) = cache::get::<Vec<FoundStop>>(&key).await? {
-            return Ok(Some(stops));
-        }
-
-        let query = [
-            ("project_id", project_id.to_string()),
-            ("tile", format!("{column},{row},{MAP_ZOOM}")),
-        ];
-        let (_, stops) = self
-            .call::<Vec<FoundStop>>(None, network, Trigger::Adhoc, STOPS_ENDPOINT, query)
-            .await?;
-        let Some(stops) = stops else {
-            return Ok(None);
-        };
-
-        let stops: Vec<FoundStop> = stops
-            .into_iter()
-            // Most metropolitan stops have no code; the SIM ones without it are not real stops.
-            .filter(|stop| network == Network::Metropolitan || stop.code.is_some())
-            .map(|stop| FoundStop {
-                name: stop.name.trim().to_owned(),
-                address: stop.address.trim().to_owned(),
-                ..stop
-            })
-            .collect();
-        // Stops seldom move.
-        cache::put(&key, &stops, 1.day()).await?;
-
-        Ok(Some(stops))
-    }
-
-    /// The stops of `network` within `metres` of a point, nearest first; `None` when the source failed.
-    pub async fn stops_near(
-        &self,
-        network: Network,
-        (lat, lng): (f64, f64),
-        metres: f64,
-    ) -> laravel::Result<Option<Vec<NearbyStop>>> {
-        let mut nearby = Vec::new();
-        for (column, row) in tiles_around((lat, lng), metres) {
-            let Some(stops) = self.tile_stops(network, column, row).await? else {
-                return Ok(None);
-            };
-            nearby.extend(stops.into_iter().filter_map(|stop| {
-                let distance = distance_metres((lat, lng), (stop.lat, stop.lng));
-                (distance <= metres).then_some(NearbyStop {
-                    stop,
-                    distance: distance.round() as u32,
-                })
-            }));
-        }
-        nearby.sort_by_key(|nearby| nearby.distance);
-
-        Ok(Some(nearby))
-    }
-
-    /// The API has no lookup by code, so scan the map tiles until the stop shows up,
-    /// starting with the tile the stop was picked on, when there is one.
-    pub async fn find_stop(&self, network: Network, code: &str, hint: Option<Tile>) -> laravel::Result<Lookup> {
-        let around_centre = TILE_COLUMNS.flat_map(|column| TILE_ROWS.map(move |row| (column, row)));
-        let tiles = hint.filter(|&tile| in_city(tile)).into_iter().chain(around_centre);
-
-        for (column, row) in tiles {
-            let Some(stops) = self.tile_stops(network, column, row).await? else {
-                return Ok(Lookup::Unavailable);
-            };
-
-            if let Some(stop) = stops.into_iter().find(|stop| stop.code.as_deref() == Some(code)) {
-                return Ok(Lookup::Found(stop));
-            }
-        }
-
-        Ok(Lookup::NotFound)
-    }
-
     /// Calls the source and records the call in the request log. A failed call comes back as `None`.
     async fn call<T: Answer>(
         &self,
@@ -457,22 +263,12 @@ impl Mobilibus {
     }
 }
 
-/// What looking a stop up by its code came to.
-pub enum Lookup {
-    Found(FoundStop),
-    NotFound,
-    /// The source failed, so the stop may exist all the same.
-    Unavailable,
-}
-
 /// A response body of the source, and how many trips it carries for the request log.
 trait Answer: DeserializeOwned {
     fn trips_count(&self) -> Option<i32> {
         None
     }
 }
-
-impl Answer for Vec<FoundStop> {}
 
 impl Answer for WireTripDetails {}
 

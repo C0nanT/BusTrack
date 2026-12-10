@@ -27,7 +27,7 @@ async fn the_home_page_lists_the_next_hour_of_arrivals_in_order(app: Application
         .has_count("stops", 1)
         .first("stops", |stop| {
             stop.equals("code", "11172")
-                .equals("destination", "TICEN")
+                .equals("destinations", json!(["TICEN"]))
                 .has_count("arrivals", 3)
                 .first("arrivals", |arrival| {
                     arrival
@@ -87,6 +87,89 @@ async fn only_trips_heading_to_the_stop_destination_are_listed(app: Application)
         .equals("stops.0.arrivals.0.minutes", 773);
 
     Ok(())
+}
+
+#[laravel::test]
+async fn the_picker_offers_every_stop_and_the_first_one_is_shown(app: Application) -> laravel::Result<()> {
+    let _http = client::fake()
+        .with("mobilibus.com/api/departures*stop_id=920652*", departures_920652())
+        .prevent_stray_requests();
+    let first = create!(Stop::factory() { source_stop_id: 920652, code: "11172", destination: "TICEN" }).await?;
+    create!(Stop::factory() { source_stop_id: 920737, code: "11242", destination: "TICEN" }).await?;
+
+    app.get("/")
+        .await
+        .assert_inertia()
+        .has_count("choices", 2)
+        .equals("choices.1.code", "11242")
+        .has_count("stops", 1)
+        .equals("stops.0.id", first.id);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_cookie_picks_the_only_stop_whose_buses_are_fetched(app: Application) -> laravel::Result<()> {
+    let http = client::fake().with("mobilibus.com/api/departures*", departures_920652());
+    create!(Stop::factory() { source_stop_id: 920652, destination: "TICEN" }).await?;
+    let picked = create!(Stop::factory() { source_stop_id: 920737, code: "11242", destination: "TICEN" }).await?;
+
+    app.get("/")
+        .cookie("selected_stop", picked.id.to_string())
+        .await
+        .assert_inertia()
+        .has_count("stops", 1)
+        .equals("stops.0.code", "11242");
+
+    let sent = http.sent();
+    assert_eq!(departures_calls(&http), 1);
+    assert!(sent.iter().all(|request| !request.url().contains("stop_id=920652")));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_cookie_naming_no_stop_shows_the_first_one(app: Application) -> laravel::Result<()> {
+    let _http = client::fake().with("mobilibus.com/api/departures*", departures_920652());
+    let first = create!(Stop::factory() { source_stop_id: 920652, destination: "TICEN" }).await?;
+    create!(Stop::factory() { source_stop_id: 920737, destination: "TICEN" }).await?;
+
+    for cookie in ["999999", "abc"] {
+        app.get("/")
+            .cookie("selected_stop", cookie)
+            .await
+            .assert_inertia()
+            .has_count("stops", 1)
+            .equals("stops.0.id", first.id);
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_monte_cristo_stop_lists_only_buses_to_its_destinations(app: Application) {
+    app.seed(seeders::monte_cristo_stop).await;
+    let _http = client::fake().with(
+        "mobilibus.com/api/departures*",
+        fixture(include_str!("fixtures/departures_332_920651.json")),
+    );
+    // The 760 to Morro do Geraldo comes at 11:07, but the list starts with the 672 via Edith Gama Ramos.
+    app.travel_to(sao_paulo("2026-12-10T11:00:00"));
+
+    app.get("/")
+        .await
+        .assert_inertia()
+        .has_count("stops", 1)
+        .equals("stops.0.code", "11161")
+        .equals(
+            "stops.0.destinations",
+            json!(["Monte Cristo", "Monte Cristo via Esc. Edith Gama Ramos"]),
+        )
+        .has_count("stops.0.arrivals", 3)
+        .equals("stops.0.arrivals.0.routeShortName", "672")
+        .equals("stops.0.arrivals.0.minutes", 52)
+        .equals("stops.0.arrivals.1.routeShortName", "672")
+        .equals("stops.0.arrivals.2.routeShortName", "672");
 }
 
 #[laravel::test]

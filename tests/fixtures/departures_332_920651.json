@@ -1,0 +1,192 @@
+{
+    "stopName": "Avenida Governador Ivo Silveira ",
+    "time": 1796901276638,
+    "tzOffset": -3,
+    "trips": [
+        {
+            "tripId": 2387165,
+            "headsign": "Monte Cristo",
+            "directionId": 1,
+            "routeId": 38502,
+            "shortName": "670",
+            "longName": "Monte Cristo",
+            "color": "#27ae60",
+            "ac": false,
+            "stopSequence": 3,
+            "departures": [
+                {
+                    "tripFeedId": "2387165S700449P073500",
+                    "time": "08:21:38",
+                    "nextDay": false,
+                    "wa": false,
+                    "extra": false,
+                    "positionAge": 12,
+                    "vehicleId": "45187",
+                    "gpsTime": "08:14:24",
+                    "bearing": 223,
+                    "stopSequence": 2,
+                    "delay": 0
+                },
+                {
+                    "tripFeedId": "2387165S700449P082000",
+                    "time": "08:27:54",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "2387165S700449P083500",
+                    "time": "08:42:54",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "2387165S700449P090000",
+                    "time": "09:07:54",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "2387165S700449P092500",
+                    "time": "09:32:54",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "2387165S700449P095000",
+                    "time": "09:57:54",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                }
+            ]
+        },
+        {
+            "tripId": 121335,
+            "headsign": "Morro do Geraldo",
+            "directionId": 1,
+            "routeId": 38514,
+            "shortName": "760",
+            "longName": "Morro do Geraldo",
+            "color": "#27ae60",
+            "ac": false,
+            "stopSequence": 3,
+            "departures": [
+                {
+                    "tripFeedId": "121335S700449P110000",
+                    "time": "11:07:28",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "121335S700449P120000",
+                    "time": "12:07:28",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "121335S700449P130000",
+                    "time": "13:07:28",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "121335S700449P160500",
+                    "time": "16:12:28",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "121335S700449P175000",
+                    "time": "17:57:28",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "121335S700449P183500",
+                    "time": "18:42:28",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                }
+            ]
+        },
+        {
+            "tripId": 613779,
+            "headsign": "Monte Cristo via Esc. Edith Gama Ramos",
+            "directionId": 1,
+            "routeId": 237293,
+            "shortName": "672",
+            "longName": "Monte Cristo via Esc. Edith Gama Ramos",
+            "color": "#27ae60",
+            "ac": false,
+            "stopSequence": 3,
+            "departures": [
+                {
+                    "tripFeedId": "613779S700449P114500",
+                    "time": "11:52:55",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "613779S700449P124500",
+                    "time": "12:52:55",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "613779S700449P172600",
+                    "time": "17:33:55",
+                    "nextDay": false,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "613779S700449P070500",
+                    "time": "07:12:55",
+                    "nextDay": true,
+                    "wa": true,
+                    "extra": false
+                },
+                {
+                    "tripFeedId": "613779S700449P114500",
+                    "time": "11:52:55",
+                    "nextDay": true,
+                    "wa": true,
+                    "extra": false
+                }
+            ]
+        },
+        {
+            "tripId": 121311,
+            "headsign": "Monte Cristo",
+            "directionId": 1,
+            "routeId": 38502,
+            "shortName": "670",
+            "longName": "Monte Cristo",
+            "color": "#27ae60",
+            "ac": false,
+            "stopSequence": 3,
+            "departures": [
+                {
+                    "tripFeedId": "121311S700449P001500",
+                    "time": "00:22:54",
+                    "nextDay": true,
+                    "wa": true,
+                    "extra": false
+                }
+            ]
+        }
+    ],
+    "alerts": []
+}

@@ -1,9 +1,7 @@
-import { Link, router } from '@inertiajs/react';
-
+import { formatDate } from '../../components/fields';
 import NavLink from '../../components/NavLink';
 import Page from '../../components/Page';
-import RowMenu from '../../components/RowMenu';
-import { empty, list, meta, primaryButton, row } from '../../components/styles';
+import { empty, list, meta, row } from '../../components/styles';
 import type { Network, Paginated, PassageStatus } from '../../types';
 
 interface Passage {
@@ -18,12 +16,6 @@ interface Passage {
 }
 
 export default function Index({ passages }: { passages: Paginated<Passage> }) {
-    const destroy = (passage: Passage) => {
-        if (window.confirm(`Apagar o registro da linha ${passage.routeShortName}?`)) {
-            router.delete(`/passages/${passage.id}`);
-        }
-    };
-
     return (
         <Page title="Passagens manuais">
             {passages.data.length === 0 ? (
@@ -46,7 +38,7 @@ export default function Index({ passages }: { passages: Paginated<Passage> }) {
                                         {passage.stopName}
                                     </span>
                                     <span className={`block ${meta}`}>
-                                        {passage.operatingOn}
+                                        {formatDate(passage.operatingOn)}
                                         {passage.scheduledTime && ` · tabela ${passage.scheduledTime}`}
                                     </span>
                                 </span>
@@ -62,13 +54,6 @@ export default function Index({ passages }: { passages: Paginated<Passage> }) {
                                         : 'Não passou'}
                                 </span>
                             </div>
-                            <RowMenu
-                                label={`Ações da passagem da linha ${passage.routeShortName}`}
-                                actions={[
-                                    { label: 'Editar', href: `/passages/${passage.id}/edit` },
-                                    { label: 'Apagar', onClick: () => destroy(passage), danger: true },
-                                ]}
-                            />
                         </li>
                     ))}
                 </ol>
@@ -83,10 +68,6 @@ export default function Index({ passages }: { passages: Paginated<Passage> }) {
                     {passages.next_page_url ? <NavLink href={passages.next_page_url}>Próxima</NavLink> : <span />}
                 </nav>
             )}
-
-            <Link href="/passages/create" className={primaryButton}>
-                Lançar passagem
-            </Link>
         </Page>
     );
 }

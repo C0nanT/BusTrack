@@ -5,9 +5,10 @@ import type { WeekRoute } from '../../components/delays/WeeklyChart';
 import { FiguresCells, FiguresHeaders, type Figures } from '../../components/delays/Figures';
 import LiveReliability, { type LiveReliabilityData } from '../../components/delays/LiveReliability';
 import SlotsTable, { type Slot } from '../../components/delays/SlotsTable';
+import { DateInput } from '../../components/fields';
 import Page from '../../components/Page';
 import type { Network } from '../../types';
-import { card, empty, field, label } from '../../components/styles';
+import { card, empty, select, label } from '../../components/styles';
 import { routeKey, type RouteOption } from '../../components/delays/routes';
 
 const WeeklyChart = lazy(() => import('../../components/delays/WeeklyChart'));
@@ -64,7 +65,7 @@ export default function Index({ stops, routes, filters, summary, liveReliability
                     <select
                         value={filters.stop ?? ''}
                         onChange={(e) => filter({ stop: e.target.value ? Number(e.target.value) : null })}
-                        className={field}
+                        className={select}
                     >
                         {stops.map((stop) => (
                             <option key={stop.id} value={stop.id}>
@@ -81,7 +82,7 @@ export default function Index({ stops, routes, filters, summary, liveReliability
                             const chosen = routes.find((option) => routeKey(option) === e.target.value);
                             filter({ route: chosen?.route ?? null, network: chosen?.network ?? 'sim' });
                         }}
-                        className={field}
+                        className={select}
                     >
                         <option value="">Todas</option>
                         {routes.map((option) => (
@@ -95,21 +96,11 @@ export default function Index({ stops, routes, filters, summary, liveReliability
                 <div className="grid grid-cols-2 gap-3">
                     <label className={label}>
                         De
-                        <input
-                            type="date"
-                            value={filters.from}
-                            onChange={(e) => filter({ from: e.target.value })}
-                            className={field}
-                        />
+                        <DateInput value={filters.from} onChange={(from) => filter({ from })} />
                     </label>
                     <label className={label}>
                         Até
-                        <input
-                            type="date"
-                            value={filters.to}
-                            onChange={(e) => filter({ to: e.target.value })}
-                            className={field}
-                        />
+                        <DateInput value={filters.to} onChange={(to) => filter({ to })} />
                     </label>
                 </div>
             </div>

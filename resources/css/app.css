@@ -6,6 +6,19 @@
 @source not '../../storage';
 @source not '../../target';
 
+@layer base {
+    button:not(:disabled),
+    select:not(:disabled),
+    summary,
+    [role='button'] {
+        cursor: pointer;
+    }
+
+    button:disabled {
+        cursor: not-allowed;
+    }
+}
+
 @theme {
     --font-sans:
         'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',

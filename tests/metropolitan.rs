@@ -53,7 +53,7 @@ async fn a_linked_stop_lists_sim_and_metropolitan_buses_together_in_arrival_orde
         .await
         .assert_inertia()
         .has_count("stops", 1)
-        .has_count("stops.0.arrivals", 13)
+        .has_count("stops.0.arrivals", 5)
         .equals("stops.0.arrivals.0.routeShortName", "0355")
         .equals("stops.0.arrivals.0.network", "metropolitan")
         .equals("stops.0.arrivals.0.status", "scheduled")
@@ -64,6 +64,20 @@ async fn a_linked_stop_lists_sim_and_metropolitan_buses_together_in_arrival_orde
         .equals("stops.0.arrivals.2.routeShortName", "0362")
         .equals("stops.0.arrivals.2.minutes", 11)
         .has_count("stops.0.sourceFailures", 0);
+}
+
+#[laravel::test]
+async fn a_busy_hour_lists_only_the_five_soonest_buses(app: Application) {
+    seed_linked_stop(&app).await;
+    let _http = fake_networks(Some(sim_board()), Some(departures_625_28455621()));
+    app.travel_to(tuesday("16:51:00"));
+
+    app.get("/")
+        .await
+        .assert_inertia()
+        .has_count("stops.0.arrivals", 5)
+        .equals("stops.0.arrivals.0.minutes", 7)
+        .equals("stops.0.arrivals.2.minutes", 11);
 }
 
 #[laravel::test]
@@ -121,7 +135,7 @@ async fn a_sim_failure_keeps_the_metropolitan_buses_and_names_the_network(app: A
     app.get("/")
         .await
         .assert_inertia()
-        .has_count("stops.0.arrivals", 11)
+        .has_count("stops.0.arrivals", 5)
         .equals("stops.0.arrivals.0.network", "metropolitan")
         .has_count("stops.0.sourceFailures", 1)
         .equals("stops.0.sourceFailures.0.network", "sim");
