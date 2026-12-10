@@ -32,6 +32,7 @@ fn boards(ivo: &[&str], santos: &[&str]) -> HttpFake {
 async fn ticen_stops() -> laravel::Result<(Stop, Stop)> {
     let ivo = create!(Stop::factory() {
         source_stop_id: 920652,
+        code: "11172",
         destination: "TICEN",
         lat: Some(-27.598409),
         lng: Some(-48.578141),
@@ -100,6 +101,50 @@ async fn the_map_marks_every_ticen_stop(app: Application) -> laravel::Result<()>
         .assert_inertia()
         .has_count("map.stops", 2)
         .equals("map.stops.1.lat", -27.596077);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_ivo_silveira_stop_wins_a_tie(app: Application) -> laravel::Result<()> {
+    let (ivo, _) = ticen_stops().await?;
+    let _http = boards(&["10:10:00"], &["10:10:00"]);
+    app.travel_to(sao_paulo("2026-12-10T10:00:00"));
+
+    app.get("/ticen")
+        .await
+        .assert_inertia()
+        .equals("arrivals.0.stopId", ivo.id);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_ivo_silveira_stop_stays_first_with_a_bus_one_minute_later(app: Application) -> laravel::Result<()> {
+    let (ivo, _) = ticen_stops().await?;
+    let _http = boards(&["10:11:00"], &["10:10:00"]);
+    app.travel_to(sao_paulo("2026-12-10T10:00:00"));
+
+    app.get("/ticen")
+        .await
+        .assert_inertia()
+        .equals("arrivals.0.stopId", ivo.id)
+        .equals("arrivals.0.minutes", 11)
+        .equals("arrivals.1.minutes", 10);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_bus_two_minutes_sooner_at_santos_saraiva_comes_first(app: Application) -> laravel::Result<()> {
+    let (_, santos) = ticen_stops().await?;
+    let _http = boards(&["10:12:00"], &["10:10:00"]);
+    app.travel_to(sao_paulo("2026-12-10T10:00:00"));
+
+    app.get("/ticen")
+        .await
+        .assert_inertia()
+        .equals("arrivals.0.stopId", santos.id);
 
     Ok(())
 }
