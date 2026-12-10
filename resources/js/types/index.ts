@@ -19,6 +19,8 @@ export interface TripMap {
     bus: Bus | null;
     /** Every live bus of the list, the selected one included. */
     buses: Bus[];
+    /** Every stop of a page that lists several; empty on single-stop pages. */
+    stops: { lat: number; lng: number }[];
 }
 
 export interface Bus {

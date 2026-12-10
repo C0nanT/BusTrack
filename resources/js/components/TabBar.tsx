@@ -7,6 +7,7 @@ const TABS = [
         label: 'Chegadas',
         icon: 'M6 4h12a1 1 0 0 1 1 1v12H5V5a1 1 0 0 1 1-1ZM5 11h14M8 14h.01M16 14h.01M7 17v3M17 17v3',
     },
+    { href: '/ticen', label: 'TICEN', icon: 'M4 12h14M12 6l6 6-6 6' },
     { href: '/delays', label: 'Atrasos', icon: 'M5 20v-7M12 20V4M19 20v-11' },
     { href: '/passages', label: 'Passagens', icon: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01' },
     { href: '/source-requests', label: 'Consultas', icon: 'M3 12h4l3-8 4 16 3-8h4' },
@@ -17,7 +18,7 @@ export default function TabBar() {
 
     return (
         <nav aria-label="Menu principal" className="fixed inset-x-0 bottom-0 z-10">
-            <ul className="mx-auto grid max-w-md grid-cols-4 border-t border-zinc-200 bg-white pb-[env(safe-area-inset-bottom)]">
+            <ul className="mx-auto grid max-w-md grid-cols-5 border-t border-zinc-200 bg-white pb-[env(safe-area-inset-bottom)]">
                 {TABS.map((tab) => {
                     const active = tab.href === '/' ? path === '/' : path.startsWith(tab.href);
 

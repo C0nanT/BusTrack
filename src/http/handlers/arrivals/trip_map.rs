@@ -29,6 +29,20 @@ pub struct TripMap {
     bus: Option<Bus>,
     /// The live buses due first, soonest first, plus the selected one when it is live and due later.
     buses: Vec<Bus>,
+    /// Every stop of a page that lists several, marked whatever trip is selected.
+    stops: Vec<StopMarker>,
+}
+
+#[derive(Serialize)]
+pub struct StopMarker {
+    pub lat: f64,
+    pub lng: f64,
+}
+
+impl TripMap {
+    pub fn with_stops(self, stops: Vec<StopMarker>) -> Self {
+        Self { stops, ..self }
+    }
 }
 
 #[derive(Serialize)]
@@ -102,6 +116,7 @@ pub async fn load(
             stop: None,
             bus: None,
             buses,
+            stops: Vec::new(),
         });
     };
 
@@ -110,6 +125,7 @@ pub async fn load(
         stop: stop_position(&details, source_stop_id),
         bus: bus_of(&details, &departure, now),
         buses,
+        stops: Vec::new(),
         path: details.path,
         failed: false,
         trip_feed_id: departure.trip_feed_id,

@@ -26,6 +26,10 @@ function FitTrip({ map }: { map: TripMapData }) {
             points.push([map.stop.lat, map.stop.lng]);
         }
 
+        for (const stop of map.stops) {
+            points.push([stop.lat, stop.lng]);
+        }
+
         for (const bus of map.buses) {
             points.push([bus.lat, bus.lng]);
         }
@@ -91,6 +95,14 @@ export default function TripMap({ map }: { map: TripMapData }) {
                 )}
             </Pane>
             <Pane name="stop" style={{ zIndex: 460 }}>
+                {map.stops.map((stop) => (
+                    <CircleMarker
+                        key={`${stop.lat},${stop.lng}`}
+                        center={[stop.lat, stop.lng]}
+                        radius={9}
+                        pathOptions={{ color: '#fff', weight: 3, fillColor: '#18181b', fillOpacity: 1 }}
+                    />
+                ))}
                 {map.stop && (
                     <CircleMarker
                         center={[map.stop.lat, map.stop.lng]}

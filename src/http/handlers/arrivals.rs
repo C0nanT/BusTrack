@@ -6,8 +6,8 @@ use serde::Serialize;
 use crate::models::{Network, Outcome, SourceRequest, Stop, Trigger};
 use crate::services::mobilibus::{Departure, DepartureStatus, Mobilibus, TIMEZONE};
 
-mod hidden_lines;
-mod trip_map;
+pub(crate) mod hidden_lines;
+pub(crate) mod trip_map;
 
 use hidden_lines::{HiddenLine, HiddenLines};
 use trip_map::ListedDeparture;
@@ -33,24 +33,24 @@ struct StopChoice {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct StopArrivals {
-    id: i64,
+pub(crate) struct StopArrivals {
+    pub(crate) id: i64,
     code: String,
     name: String,
     destinations: Vec<String>,
     /// `None` when the stop has no metropolitan stop linked, else whether its buses are hidden.
     metropolitan_hidden: Option<bool>,
-    arrivals: Vec<Arrival>,
+    pub(crate) arrivals: Vec<Arrival>,
     hidden_routes: Vec<HiddenLine>,
     /// The networks whose latest query failed; the other networks still list their buses.
-    source_failures: Vec<SourceFailure>,
+    pub(crate) source_failures: Vec<SourceFailure>,
     /// When the source last answered for this stop, so the page can show how old the list is.
     updated_at: Option<Timestamp>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct SourceFailure {
+pub(crate) struct SourceFailure {
     network: Network,
     /// Local time (HH:MM) of the last successful query, if there ever was one.
     last_success_at: Option<String>,
@@ -58,12 +58,12 @@ struct SourceFailure {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Arrival {
+pub(crate) struct Arrival {
     network: Network,
     trip_feed_id: String,
     route_short_name: String,
     route_long_name: String,
-    expected_at: Timestamp,
+    pub(crate) expected_at: Timestamp,
     minutes: i64,
     status: DepartureStatus,
 }
@@ -71,14 +71,14 @@ struct Arrival {
 #[laravel::query]
 pub struct MapQuery {
     /// The `trip_feed_id` of the list item the map shows.
-    trip: Option<String>,
+    pub(crate) trip: Option<String>,
     /// The network of that trip, since feed ids of different networks may coincide.
     #[serde(default)]
-    network: Network,
+    pub(crate) network: Network,
 }
 
 /// Sent by the page's refresh button. A header, so it does not stick to the URL the polling reloads.
-const FRESH_HEADER: &str = "x-fresh";
+pub(crate) const FRESH_HEADER: &str = "x-fresh";
 
 pub async fn index(
     mobilibus: Inject<Mobilibus>,
@@ -108,40 +108,9 @@ pub async fn index(
     let mut listed_all = Vec::new();
 
     for stop in registered.into_iter().filter(|stop| Some(stop.id) == picked) {
-        let mut departures = Vec::new();
-        let mut source_failures = Vec::new();
-        let mut updated_at: Option<Timestamp> = None;
-        let shown = stop
-            .networks()
-            .into_iter()
-            .filter(|&network| !hidden.hides_network(stop.id, network));
-        for network in shown {
-            departures.extend(mobilibus.departures(&stop, network, Trigger::Adhoc).await?);
-            let last_success = SourceRequest::latest_success_for(&stop, network).await?;
-            source_failures.extend(source_failure(&stop, network, last_success.as_ref()).await?);
-            updated_at = updated_at.max(last_success.map(|request| request.started_at));
-        }
-        let listed = upcoming(&stop, departures, &hidden, now);
-        listed_all.extend(listed.iter().cloned().map(|departure| ListedDeparture {
-            source_stop_id: stop.source_stop_id_on(departure.network).unwrap_or(stop.source_stop_id),
-            departure,
-        }));
-        stops.push(StopArrivals {
-            arrivals: listed
-                .into_iter()
-                .map(|departure| Arrival::from(departure, now))
-                .collect(),
-            hidden_routes: hidden.routes_of(stop.id),
-            source_failures,
-            updated_at,
-            destinations: stop.destinations().cloned().collect(),
-            metropolitan_hidden: stop
-                .metropolitan_stop_id
-                .map(|_| hidden.hides_network(stop.id, Network::Metropolitan)),
-            id: stop.id,
-            code: stop.code,
-            name: stop.name,
-        });
+        let (board, listed) = board(stop, &mobilibus, &hidden, now).await?;
+        stops.push(board);
+        listed_all.extend(listed);
     }
 
     let chosen = trip_map::choose(
@@ -170,6 +139,55 @@ fn picked_stop(registered: &[Stop], cookie: Option<String>) -> Option<i64> {
         .find(|stop| Some(stop.id) == wanted)
         .or(registered.first())
         .map(|stop| stop.id)
+}
+
+/// One stop's upcoming buses as the page lists them, and the same departures for the trip map.
+pub(crate) async fn board(
+    stop: Stop,
+    mobilibus: &Mobilibus,
+    hidden: &HiddenLines,
+    now: Timestamp,
+) -> laravel::Result<(StopArrivals, Vec<ListedDeparture>)> {
+    let mut departures = Vec::new();
+    let mut source_failures = Vec::new();
+    let mut updated_at: Option<Timestamp> = None;
+    let shown = stop
+        .networks()
+        .into_iter()
+        .filter(|&network| !hidden.hides_network(stop.id, network));
+    for network in shown {
+        departures.extend(mobilibus.departures(&stop, network, Trigger::Adhoc).await?);
+        let last_success = SourceRequest::latest_success_for(&stop, network).await?;
+        source_failures.extend(source_failure(&stop, network, last_success.as_ref()).await?);
+        updated_at = updated_at.max(last_success.map(|request| request.started_at));
+    }
+    let listed = upcoming(&stop, departures, hidden, now);
+    let for_map = listed
+        .iter()
+        .cloned()
+        .map(|departure| ListedDeparture {
+            source_stop_id: stop.source_stop_id_on(departure.network).unwrap_or(stop.source_stop_id),
+            departure,
+        })
+        .collect();
+    let board = StopArrivals {
+        arrivals: listed
+            .into_iter()
+            .map(|departure| Arrival::from(departure, now))
+            .collect(),
+        hidden_routes: hidden.routes_of(stop.id),
+        source_failures,
+        updated_at,
+        destinations: stop.destinations().cloned().collect(),
+        metropolitan_hidden: stop
+            .metropolitan_stop_id
+            .map(|_| hidden.hides_network(stop.id, Network::Metropolitan)),
+        id: stop.id,
+        code: stop.code,
+        name: stop.name,
+    };
+
+    Ok((board, for_map))
 }
 
 async fn source_failure(
